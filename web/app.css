@@ -195,3 +195,4 @@ body.ready { opacity: 1; }
 @media (prefers-reduced-transparency: reduce) { .pill, .toast { background: var(--panel-solid) !important; backdrop-filter: none !important; } }
 @media (prefers-reduced-motion: reduce) { .stars { transition: none; } .dlg[open] { animation: none; } body { transition: none; } }
 @media (max-width: 1100px) { .bar { gap: 20px; } .totals { gap: 18px; } .tot .num { font-size: 20px; } .brand { font-size: 20px; } }
+.legend ul, .cities, .card, .dlg { scrollbar-width: thin; scrollbar-color: var(--track) transparent; }

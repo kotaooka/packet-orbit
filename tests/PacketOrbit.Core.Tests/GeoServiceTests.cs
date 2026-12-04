@@ -1,0 +1,98 @@
+using System.Net;
+using System.IO.Compression;
+using Microsoft.Extensions.Time.Testing;
+using PacketOrbit.Core.App;
+using PacketOrbit.Core.Geo;
+using PacketOrbit.Core.Settings;
+
+namespace PacketOrbit.Core.Tests;
+
+public class GeoServiceTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "po-geo-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero));
+
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> f) : HttpMessageHandler
+    {
+        public List<Uri> Requests { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) { Requests.Add(r.RequestUri!); return Task.FromResult(f(r)); }
+    }
+
+    private static byte[] FakeDbGz()
+    {
+        var raw = new byte[256];
+        GeoDbUpdater.MetadataMarker.CopyTo(raw, 100);
+        using var ms = new MemoryStream();
+        using (var gz = new GZipStream(ms, CompressionMode.Compress, true)) gz.Write(raw);
+        return ms.ToArray();
+    }
+
+    private GeoService Make(AppSettings s, Handler h, out List<int> saves)
+    {
+        var list = new List<int>();
+        saves = list;
+        return new GeoService(new GeoDbUpdater(new HttpClient(h), _dir, _time), s, _ => list.Add(1), _time, () => false, () => { });
+    }
+
+    [Fact]
+    public void Status_is_missing_without_file_and_declined_when_declined()
+    {
+        var s = new AppSettings();
+        var g = Make(s, new Handler(_ => new HttpResponseMessage(HttpStatusCode.NotFound)), out _);
+        Assert.Equal("missing", g.Status.Status);
+        s.GeoDeclined = true;
+        Assert.Equal("declined", g.Status.Status);
+    }
+
+    [Fact]
+    public async Task Successful_download_records_date_and_clears_decline()
+    {
+        var s = new AppSettings { GeoDeclined = true };
+        var h = new Handler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(FakeDbGz()) });
+        var reloads = 0;
+        var g = new GeoService(new GeoDbUpdater(new HttpClient(h), _dir, _time), s, _ => { }, _time, () => true, () => reloads++);
+        await g.DownloadAsync(CancellationToken.None);
+        Assert.Equal(new DateOnly(2026, 12, 5), s.GeoUpdated);
+        Assert.False(s.GeoDeclined);
+        Assert.Equal(1, reloads);
+        Assert.Equal("ready", g.Status.Status);
+        Assert.Equal("2026-12-05", g.Status.Updated);
+        Assert.Equal("download.db-ip.com", Assert.Single(h.Requests).Host);
+    }
+
+    [Fact]
+    public async Task Failed_download_reports_error_with_japanese_message()
+    {
+        var s = new AppSettings();
+        var g = Make(s, new Handler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)), out var saves);
+        await g.DownloadAsync(CancellationToken.None);
+        Assert.Equal("error", g.Status.Status);
+        Assert.False(string.IsNullOrWhiteSpace(g.Status.Message));
+        Assert.Empty(saves);
+    }
+
+    [Fact]
+    public async Task Status_changes_are_announced()
+    {
+        var s = new AppSettings();
+        var g = Make(s, new Handler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)), out _);
+        var seen = new List<string>();
+        g.Changed += () => seen.Add(g.Status.Status);
+        await g.DownloadAsync(CancellationToken.None);
+        Assert.Equal("downloading", seen.First());
+        Assert.Equal("error", seen.Last());
+    }
+
+    [Theory]
+    [InlineData(true, "2026-10-01", true)]
+    [InlineData(true, "2026-11-20", false)]
+    [InlineData(false, "2026-10-01", false)]
+    public void Auto_update_only_when_ready_and_old(bool ready, string updated, bool expected)
+    {
+        var s = new AppSettings { GeoUpdated = DateOnly.Parse(updated) };
+        var g = new GeoService(new GeoDbUpdater(new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.NotFound))), _dir, _time), s, _ => { }, _time, () => ready, () => { });
+        Assert.Equal(expected, g.ShouldAutoUpdate);
+    }
+}
