@@ -1,0 +1,91 @@
+# 開発の手順
+
+## 構成
+
+| 場所 | 中身 |
+|---|---|
+| `src/PacketOrbit.Core/` | Windows に依存しない部分（net9.0）。IP の分類、通信量の集計、アプリ名、DNS の記録、位置データの読み取りと取得、設定、都市の一覧、画面とのメッセージ、画面からのメッセージの処理（`App/HostController`）、位置データの状態（`App/GeoService`）、デモ用のデータ（`App/DemoTraffic`） |
+| `src/PacketOrbit/` | WPF のアプリ本体（net9.0-windows）。WebView2 の窓、ETW の受け取り（`EtwCapture`）、起動時の管理者の確認 |
+| `tests/PacketOrbit.Core.Tests/` | Core の単体テスト（xUnit） |
+| `web/` | アプリの画面（three.js）。`web/src/main.js` が入口。WebView2 の外で開くとデモ用のデータで動く（`?demo=live|static|empty|first-run|nogeo`） |
+| `site/` | 紹介サイト。`web/src/` の地球儀を共有している |
+| `tests/web/` | 画面の自動テスト（node:test＋Playwright） |
+| `scripts/` | ビルド（`build-web.mjs`・`build-site.mjs`）、スクリーンショットと録画（`shoot-app.mjs`・`shoot-site.mjs`）、アイコン（`make-icon.mjs`）、検査（`check-web.mjs`・`check-leaks.py`） |
+| `design/` | デザインの案と決定（`decision.md`）、アイコン、スクリーンショット |
+
+## 準備
+
+.NET 9 SDK、Node.js 22 以上、Microsoft Edge（Playwright の画面のテストで使う）。
+
+```powershell
+npm ci
+```
+
+## よく使うコマンド
+
+```powershell
+dotnet test
+```
+
+```powershell
+npm test
+```
+
+```powershell
+node scripts/build-web.mjs
+```
+
+```powershell
+dotnet run --project src/PacketOrbit -- --demo
+```
+
+```powershell
+node scripts/build-site.mjs
+```
+
+- `dotnet build` は `web/`・`scripts/build-web.mjs`・`VERSION`・`package-lock.json` が `dist/web/index.html` より新しいとき `build-web.mjs` を自動で動かす
+- 画面だけを見るときは `dist/web` を `python -m http.server` などで配信し、`?demo=live` を付けて開く（ES モジュールは file:// では動かない）
+- `--demo` は管理者でなくても動き、ETW の代わりに `DemoTraffic` を流す。設定は `settings-demo.json` に分けて保存する
+- `--devtools` を付けると WebView2 の開発者ツールが開ける
+- 実際の DB-IP のファイルで位置の読み取りを確かめるテストは、環境変数 `PACKET_ORBIT_TEST_GEO_DIR` に mmdb のあるフォルダーを入れたときだけ動く
+
+## 画面とアプリのやりとり
+
+WebView2 の `postMessage` で JSON を送り合う。型は `src/PacketOrbit.Core/Bridge/Messages.cs`。
+
+- アプリ → 画面：`snapshot`（1 秒ごとの通信の一覧と合計）、`state`（版番号・テーマ・出発点・位置データの状態・都市の一覧）、`fatal`
+- 画面 → アプリ：`ready`、`setOrigin {id}`、`setTheme {theme}`、`geo {action: download|decline}`、`openUrl {url}`
+- `openUrl` は `HostController.IsAllowedUrl` が許す https の URL（このリポジトリと db-ip.com）だけを既定のブラウザで開く
+
+画面は仮想ホスト `https://app.packet-orbit.localhost/` で読み込み、それ以外へのページの移動は止める。
+
+## ETW
+
+- `packet-orbit-net`：カーネルの NetworkTCPIP（TCP と UDP、IPv4 と IPv6 の送受信）
+- `packet-orbit-dns`：`Microsoft-Windows-DNS-Client` のイベント 3008（QueryName と QueryResults）
+- 相手のアドレスは、イベントの送信元と宛先のうち PC 自身のアドレスでない方を使う
+- 終了時にセッションを止める。異常終了で残ったセッションは、次の起動で同じ名前のセッションを作り直すときに止まる
+
+## リリース
+
+- 発行物は単一ファイルの `packet-orbit.exe` に、`wwwroot/`（画面）と TraceEvent の DLL・`amd64/`（ETW のネイティブ部品）を添えた形。TraceEvent はネイティブ部品を自分の DLL の隣から読むため、単一ファイルに入れない（`PacketOrbit.csproj` の `KeepTraceEventOnDisk`）
+
+- `VERSION` を上げた PR を main にマージすると、`.github/workflows/release.yml` がテスト・`build-web.mjs`・`dotnet publish`（win-x64、自己完結、単一ファイル）を行い、`packet-orbit-vX.Y.Z-win-x64.zip` を Release に付ける
+- `site/`・`web/`・`VERSION` を変えて main にマージすると、`.github/workflows/pages.yml` が紹介サイトを公開する
+- 手元で同じものを作るとき：
+
+```powershell
+node scripts/build-web.mjs; dotnet publish src/PacketOrbit/PacketOrbit.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/packet-orbit
+```
+
+## スクリーンショットと録画
+
+```powershell
+node scripts/shoot-app.mjs
+```
+
+```powershell
+node scripts/shoot-site.mjs shots
+```
+
+`shoot-site.mjs video` は紹介サイトに載せる画面の録画（`site/assets/demo.webm`）を作り直す。`shoot-site.mjs scroll` はサイト全体をスクロールした録画を `design/shots/site/` に作る（Git には入れない）。

@@ -1,0 +1,90 @@
+using System.Text;
+using PacketOrbit.Core.Settings;
+
+namespace PacketOrbit.Core.Tests.Settings;
+
+public sealed class SettingsStoreTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("po-settings-").FullName;
+    private string PathOf => System.IO.Path.Combine(_dir, "settings.json");
+
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    [Fact]
+    public void 保存して読み込むと同じ値に戻る()
+    {
+        var store = new SettingsStore(PathOf);
+        var s = new AppSettings
+        {
+            OriginId = "osaka",
+            Theme = "light",
+            Window = new WindowPlacement(10, 20, 1200, 800, true),
+            GeoUpdated = new DateOnly(2026, 12, 1),
+            GeoDeclined = true,
+        };
+        store.Save(s);
+        var loaded = store.Load();
+        Assert.Equal("osaka", loaded.OriginId);
+        Assert.Equal("light", loaded.Theme);
+        Assert.Equal(new WindowPlacement(10, 20, 1200, 800, true), loaded.Window);
+        Assert.Equal(new DateOnly(2026, 12, 1), loaded.GeoUpdated);
+        Assert.True(loaded.GeoDeclined);
+        Assert.Equal(1, loaded.SchemaVersion);
+    }
+
+    [Fact]
+    public void ファイルが無ければ既定値()
+    {
+        var s = new SettingsStore(PathOf).Load();
+        Assert.Null(s.OriginId);
+        Assert.Equal("system", s.Theme);
+        Assert.Null(s.Window);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{ broken")]
+    [InlineData("[1,2,3]")]
+    [InlineData("null")]
+    public void 空や壊れたファイルでも既定値で動く(string content)
+    {
+        File.WriteAllText(PathOf, content);
+        Assert.Equal("system", new SettingsStore(PathOf).Load().Theme);
+    }
+
+    [Fact]
+    public void BOMつきのファイルも読める()
+    {
+        File.WriteAllText(PathOf, "{\"schemaVersion\":1,\"originId\":\"tokyo\"}", new UTF8Encoding(true));
+        Assert.Equal("tokyo", new SettingsStore(PathOf).Load().OriginId);
+    }
+
+    [Fact]
+    public void 範囲外や型の違う値は既定値で補う()
+    {
+        File.WriteAllText(PathOf, "{\"schemaVersion\":1,\"originId\":123,\"theme\":\"purple\",\"window\":{\"left\":0,\"top\":0,\"width\":100,\"height\":50,\"maximized\":false},\"geoUpdated\":\"not-a-date\"}");
+        var s = new SettingsStore(PathOf).Load();
+        Assert.Null(s.OriginId);
+        Assert.Equal("system", s.Theme);
+        Assert.Null(s.Window);
+        Assert.Null(s.GeoUpdated);
+    }
+
+    [Fact]
+    public void 保存は一時ファイルを残さずフォルダも作る()
+    {
+        var nested = System.IO.Path.Combine(_dir, "a", "b", "settings.json");
+        new SettingsStore(nested).Save(new AppSettings { OriginId = "tokyo" });
+        Assert.True(File.Exists(nested));
+        Assert.Single(Directory.GetFiles(System.IO.Path.GetDirectoryName(nested)!));
+    }
+
+    [Fact]
+    public void 上書き保存しても前の内容は残らない()
+    {
+        var store = new SettingsStore(PathOf);
+        store.Save(new AppSettings { OriginId = "tokyo" });
+        store.Save(new AppSettings { OriginId = "naha" });
+        Assert.Equal("naha", store.Load().OriginId);
+    }
+}

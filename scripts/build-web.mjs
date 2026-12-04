@@ -1,0 +1,54 @@
+import { build } from 'esbuild';
+import { mkdir, readFile, writeFile, copyFile, rm } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const FONTS = [['zen-kaku-gothic-new', [400, 500, 700]], ['outfit', [400, 500, 600]]];
+
+export async function readVersion() {
+  return (await readFile(join(root, 'VERSION'), 'utf8')).trim();
+}
+
+export async function buildFonts(outDir, fonts = FONTS) {
+  const fontDir = join(outDir, 'fonts');
+  await mkdir(fontDir, { recursive: true });
+  let css = '';
+  const files = new Set();
+  for (const [pkg, weights] of fonts) {
+    for (const w of weights) {
+      const src = await readFile(join(root, 'node_modules/@fontsource', pkg, `${w}.css`), 'utf8');
+      css += src
+        .replace(/,\s*url\(\.\/files\/[^)]+\.woff\) format\('woff'\)/g, '')
+        .replace(/url\(\.\/files\/([^)]+\.woff2)\)/g, (_, f) => { files.add(`${pkg}/${f}`); return `url(./fonts/${f})`; });
+    }
+  }
+  for (const f of files) {
+    const [pkg, name] = f.split('/');
+    await copyFile(join(root, 'node_modules/@fontsource', pkg, 'files', name), join(fontDir, name));
+  }
+  await writeFile(join(outDir, 'fonts.css'), css);
+  return files.size;
+}
+
+export async function buildBundle(entry, outFile, minify = true) {
+  await build({ entryPoints: [join(root, entry)], bundle: true, format: 'esm', target: 'es2022', minify, outfile: outFile, legalComments: 'linked', logLevel: 'warning' });
+}
+
+export async function buildWeb(outDir = join(root, 'dist/web')) {
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
+  const version = await readVersion();
+  await buildBundle('web/src/main.js', join(outDir, 'app.js'));
+  await copyFile(join(root, 'node_modules/world-atlas/land-110m.json'), join(outDir, 'land.json'));
+  await buildFonts(outDir);
+  await copyFile(join(root, 'web/app.css'), join(outDir, 'app.css'));
+  const html = (await readFile(join(root, 'web/index.html'), 'utf8')).replaceAll('__VERSION__', version);
+  await writeFile(join(outDir, 'index.html'), html);
+  return outDir;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const out = await buildWeb(process.argv[2] ? resolve(process.argv[2]) : undefined);
+  console.log(`built ${out}`);
+}

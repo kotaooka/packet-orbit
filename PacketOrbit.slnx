@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PacketOrbit.Core/PacketOrbit.Core.csproj" />
+    <Project Path="src/PacketOrbit/PacketOrbit.csproj" />
+    <Project Path="tests/PacketOrbit.Core.Tests/PacketOrbit.Core.Tests.csproj" />
+  </Folder>
+</Solution>
