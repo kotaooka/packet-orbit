@@ -110,35 +110,35 @@
 
 対応する完了の条件：凡例の絞り込み／詳細カードと Esc／通信が無いとき／版番号とリンク／ライト・ダーク・動きを減らす・透過を減らす
 
-- [ ] `npm i three world-atlas topojson-client d3-geo @fontsource/zen-kaku-gothic-new @fontsource/outfit`、`scripts/build-app-web.mjs` で部品を集める
-- [ ] 失敗するテスト（`tests/web/app.test.mjs`、デモ用のデータで `web/index.html?demo` を開く）：凡例を押すと他のアプリの弧が非表示になり、もう一度押すと戻る／弧を押すと詳細カードが開き Esc で閉じる／空のデータで「今は通信がありません」／フッターに `v` と版番号と GitHub のリンク／出発点が未設定なら都市を選ぶ画面が出て、選ぶと `setOrigin` が送られる／読み込んだファイルがすべて同じ場所のもの
-- [ ] モックアップの globe.js を、ID ごとに弧を足す・更新する・薄くして消す形に作り直す。ui.js に設定パネル・都市の選択・位置データの確認・エラーの表示を足す
-- [ ] 合格 → ライト・ダーク・`prefers-reduced-motion`・`prefers-reduced-transparency` でスクリーンショット → コミット
+- [x] `npm i three world-atlas topojson-client d3-geo @fontsource/zen-kaku-gothic-new @fontsource/outfit`、`scripts/build-app-web.mjs` で部品を集める
+- [x] 失敗するテスト（`tests/web/app.test.mjs`、デモ用のデータで `web/index.html?demo` を開く）：凡例を押すと他のアプリの弧が非表示になり、もう一度押すと戻る／弧を押すと詳細カードが開き Esc で閉じる／空のデータで「今は通信がありません」／フッターに `v` と版番号と GitHub のリンク／出発点が未設定なら都市を選ぶ画面が出て、選ぶと `setOrigin` が送られる／読み込んだファイルがすべて同じ場所のもの
+- [x] モックアップの globe.js を、ID ごとに弧を足す・更新する・薄くして消す形に作り直す。ui.js に設定パネル・都市の選択・位置データの確認・エラーの表示を足す
+- [x] 合格 → ライト・ダーク・`prefers-reduced-motion`・`prefers-reduced-transparency` でスクリーンショット → コミット
 
 ## 作業 8：アプリ本体（WPF＋WebView2＋ETW）
 
 対応する完了の条件：起動すると地球儀が出て弧が現れる／QUIC が出る／ホスト名が出る／最小の大きさと拡大率／download.db-ip.com 以外に接続しない
 
-- [ ] WPF の `MainWindow` に WebView2、`wwwroot` を仮想ホスト `app.packet-orbit.localhost` に割り当て、外へのページ移動は既定のブラウザで開く
-- [ ] `EtwCapture`：カーネルの TCP/IP（IPv4・IPv6 の TCP と UDP の送受信）と `Microsoft-Windows-DNS-Client` を 2 つのセッションで受け、`NetEvent` と `DnsCache` に流す。終了時にセッションを止める。始められなければ `fatal` を送る
-- [ ] 1 秒ごとに `SnapshotBuilder` の結果を送る。位置データの状態と取得、設定の保存、ウィンドウの位置の保存と復元（画面外なら戻さない）、最小 960×600
-- [ ] `--demo`（管理者でなくても起動でき、ETW の代わりにデモ用のデータ）を付け、この環境で起動してスクリーンショットを撮る
+- [x] WPF の `MainWindow` に WebView2、`wwwroot` を仮想ホスト `app.packet-orbit.localhost` に割り当て、外へのページ移動は既定のブラウザで開く
+- [x] `EtwCapture`：カーネルの TCP/IP（IPv4・IPv6 の TCP と UDP の送受信）と `Microsoft-Windows-DNS-Client` を 2 つのセッションで受け、`NetEvent` と `DnsCache` に流す。終了時にセッションを止める。始められなければ `fatal` を送る
+- [x] 1 秒ごとに `SnapshotBuilder` の結果を送る。位置データの状態と取得、設定の保存、ウィンドウの位置の保存と復元（画面外なら戻さない）、最小 960×600
+- [x] `--demo`（管理者でなくても起動でき、ETW の代わりにデモ用のデータ）を付け、この環境で起動してスクリーンショットを撮る
 - [ ] 実際の通信の確認は管理者権限が要るので、手元で確かめてもらう（下の「最後の確認」）
-- [ ] コミット
+- [x] コミット
 
 ## 作業 9：紹介サイト
 
 対応する完了の条件：紹介サイトの各行
 
-- [ ] `site/index.html`：最初の画面に `web/` の地球儀（デモ用のデータ、操作できる）、スクロールに合わせた説明、PC の外に出さない、しくみの図、ダウンロード、フッター
-- [ ] `scripts/build-site.mjs` で `dist/site/` を作り、`scripts/check-web.mjs` で 375・1280 × ライト・ダークを検査、Playwright で録画
-- [ ] コミット
+- [x] `site/index.html`：最初の画面に `web/` の地球儀（デモ用のデータ、操作できる）、スクロールに合わせた説明、PC の外に出さない、しくみの図、ダウンロード、フッター
+- [x] `scripts/build-site.mjs` で `dist/site/` を作り、`scripts/check-web.mjs` で 375・1280 × ライト・ダークを検査、Playwright で録画
+- [x] コミット
 
 ## 作業 10：README・開発の手順・リリース
 
-- [ ] `README.md`（日本語＋英語の短い説明、スクリーンショットと動画、インストール、SmartScreen、管理者権限の理由、外部への接続、ライセンス、制限）、`docs/development.md`
-- [ ] `VERSION` を `1.0.0` に
-- [ ] コミット
+- [x] `README.md`（日本語＋英語の短い説明、スクリーンショットと動画、インストール、SmartScreen、管理者権限の理由、外部への接続、ライセンス、制限）、`docs/development.md`
+- [x] `VERSION` を `1.0.0` に
+- [x] コミット
 
 ## 最後の確認
 

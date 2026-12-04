@@ -1,7 +1,105 @@
 # packet-orbit
 
-PC の通信先を 3D の地球儀に光の弧で描く Windows アプリです。いまは開発中です（仕様は [SPEC.md](SPEC.md)）。
+**紹介サイト：https://kotaooka.github.io/packet-orbit/**
+
+> **English:** packet-orbit is a Windows app that draws where your PC is talking to, live, as glowing arcs on a 3D globe — one color per app, thicker and brighter as more data flows. Everything is looked up on your PC; nothing about your traffic is sent anywhere. Download the zip from [Releases](https://github.com/kotaooka/packet-orbit/releases/latest), unzip, and run `packet-orbit.exe` as administrator (Windows 11, x64).
+
+PC がいま世界のどこと通信しているかを、アプリごとの色の光の弧で 3D の地球儀に描く Windows アプリです。
+
+![packet-orbit の画面](site/assets/app.jpg)
+
+動いている様子は [紹介サイト](https://kotaooka.github.io/packet-orbit/) か、[画面の録画（webm）](site/assets/demo.webm) で見られます。
+
+## できること
+
+- 出発点の都市（初回に選ぶ）から、通信相手の場所まで光の弧を描きます。1 秒ごとに更新します
+- 弧の色はアプリごとに違います（Chrome は紫、Steam は金、Discord は桃色など）
+- 通信量が多い相手ほど弧が太く明るくなり、弧の上を流れる光の粒が速くなります。通信が止まった相手の弧は 10 秒かけて消えます
+- 右の一覧でアプリを押すと、そのアプリの弧だけを表示します。もう一度押すと戻ります
+- 弧を押すと、国と都市・相手の名前（github.com など）・IP アドレス・方式（TCP／UDP）と番号・距離・いまの受信と送信の量を表示します。Esc で閉じます
+- 家庭や職場の同じネットワークの相手は、出発点のまわりの光の輪で表します
+- ライト・ダークのテーマ（Windows の設定に合わせるか、どちらかに固定）
+- 地球儀はドラッグで回せます。ホイールで近づけます。矢印キーでも回せます
+
+## 動かす環境
+
+- Windows 11（64 ビット）
+- 管理者として実行できること
+- Microsoft Edge WebView2 ランタイム（Windows 11 には最初から入っています）
+
+## インストールと起動
+
+1. [Releases](https://github.com/kotaooka/packet-orbit/releases/latest) から `packet-orbit-vX.Y.Z-win-x64.zip` を落とします
+2. 好きな場所に展開します（`packet-orbit.exe` と `wwwroot` フォルダーは同じ場所に置いたままにしてください）
+3. `packet-orbit.exe` を開きます。「このアプリがデバイスに変更を加えることを許可しますか？」と出たら「はい」を選びます
+4. 初回は出発点の都市を選びます。続けて、位置データを取り込むかを聞かれます（下の「外部への接続」）
+
+インストーラーはありません。やめるときは、展開したフォルダーと `%LOCALAPPDATA%\packet-orbit`（設定と位置データ）を消してください。
+
+### 「Windows によって PC が保護されました」と出たら
+
+署名のない個人のアプリなので、初回に Microsoft Defender SmartScreen の確認が出ます。
+
+1. 「詳細情報」を押す
+2. アプリ名が `packet-orbit.exe` であることを確かめて「実行」を押す
+
+## 管理者として動かす理由
+
+どのアプリがどの相手と何バイトやりとりしたかを、Windows の通信の記録のしくみ（ETW：Event Tracing for Windows）から受け取っています。このしくみの「カーネルの TCP/IP の記録」と「名前解決（DNS）の記録」を受け取るには、管理者の権限が要ります。packet-orbit は記録を読むだけで、通信を止めたり書き換えたりはしません。
+
+管理者として起動しなかった場合は、起動時に Windows の確認の画面を出します。「いいえ」を選ぶと、理由を表示して終わります。
+
+## 外部への接続
+
+| 何を | どこに | なぜ | いつ |
+|---|---|---|---|
+| 位置データのファイル（gzip で約 60 MB）を取得する | `download.db-ip.com` | 通信相手の IP アドレスから国と都市を調べるため | 初回に確認して「取り込む」を選んだとき、設定で「取り込む／更新する」を押したとき、前回の取り込みから 30 日たった起動時 |
+
+- これ以外に packet-orbit 自身が外へつなぐことはありません。通信相手の IP アドレスや通信量を、どこかに送ったり問い合わせたりはしません。解析や広告のための送信もありません
+- 位置データを取り込まなくても使えます。その場合、弧は描かず、一覧と通信量だけを表示します
+- 画面の表示に使う WebView2（Microsoft Edge と同じしくみ）は、Microsoft の設定に従って独自に Microsoft のサーバーへつなぐことがあります（更新の確認など）。packet-orbit からはこの通信を制御していません。SmartScreen による画面の評価の確認は止めています
+- 画面の「GitHub」「DB-IP」のリンクは、既定のブラウザで開きます
+
+## 保存するもの
+
+`%LOCALAPPDATA%\packet-orbit\` に次を置きます。通信の記録（履歴）は保存しません。
+
+| ファイル | 中身 |
+|---|---|
+| `settings.json` | 出発点の都市、テーマ、ウィンドウの位置と大きさ、位置データを取り込んだ日、取り込まないを選んだか |
+| `geo\dbip-city-lite-YYYY-MM.mmdb` | 位置データ（約 125 MB）。新しい版を取り込むと古い版は消します |
+| `webview2\` | 画面の表示に使う WebView2 の作業用フォルダー |
+
+## 制限
+
+- 位置はおおよそです。DB-IP の無料版は都市の精度が高くなく、大手のサービス（Google・Cloudflare など世界中に同じアドレスで置かれているもの）は、実際につないでいる場所とは違う国に表示されることがあります
+- 相手の名前は、Windows がその相手の名前を調べたときの記録から拾います。アプリが独自に名前を調べた場合（DNS over HTTPS など）や、packet-orbit を起動する前に調べた場合は、名前が出ず IP アドレスを表示します
+- 表示するのは通信量の多い順に 120 件までです（上の合計はすべての通信の量です）
+- VPN を使っていると、多くの通信が VPN のサーバーへの 1 本の弧として表示されます
+- 通信を止める・遮断する機能、過去の通信の記録と再生、見慣れない通信の警告はありません
+- Windows 10 では確かめていません。Mac・Linux には対応していません
+
+## ソースからのビルド
+
+.NET 9 SDK と Node.js 22 以上が要ります。
+
+```powershell
+npm ci
+node scripts/build-web.mjs
+dotnet run --project src/PacketOrbit
+```
+
+管理者でないときは `dotnet run --project src/PacketOrbit -- --demo` で、デモ用のデータで画面を動かせます（Windows の通信の記録は読みません）。テストや開発の手順は [docs/development.md](docs/development.md) にあります。
 
 ## ライセンス
 
-MIT
+packet-orbit は [MIT License](LICENSE) です。
+
+使っているデータと部品：
+
+- IP の位置データ：[IP Geolocation by DB-IP](https://db-ip.com)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。アプリの画面の下と設定にも表示しています
+- [three.js](https://threejs.org/)（MIT）
+- 地図の輪郭：[Natural Earth](https://www.naturalearthdata.com/)（パブリックドメイン）を [world-atlas](https://github.com/topojson/world-atlas)（ISC）で変換したもの
+- [d3-geo](https://github.com/d3/d3-geo)・[topojson-client](https://github.com/topojson/topojson-client)（ISC）
+- 書体：[Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New)・[Outfit](https://fonts.google.com/specimen/Outfit)（SIL Open Font License 1.1、[Fontsource](https://fontsource.org/) 経由で同梱）
+- [Microsoft.Diagnostics.Tracing.TraceEvent](https://github.com/microsoft/perfview)（MIT）、[Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2)（Microsoft のライセンス）、[MaxMind.Db](https://github.com/maxmind/MaxMind-DB-Reader-dotnet)（Apache 2.0）

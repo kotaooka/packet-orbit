@@ -13,6 +13,8 @@
     <Copyright>© kotaooka</Copyright>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <SatelliteResourceLanguages>ja;en</SatelliteResourceLanguages>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <WebDist>$(MSBuildThisFileDirectory)..\..\dist\web\</WebDist>
   </PropertyGroup>
 
