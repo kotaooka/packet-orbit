@@ -120,6 +120,62 @@ public class GeoServiceTests : IDisposable
         Assert.Contains("時間内", g.Status.Message);
     }
 
+    [Fact]
+    public async Task 位置データと運営元のデータを続けて取り込む()
+    {
+        var s = new AppSettings();
+        var h = new Handler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(FakeDbGz()) });
+        int cityReloads = 0, asnReloads = 0;
+        var g = new GeoService(new GeoDbUpdater(new HttpClient(h), _dir, _time), s, _ => { }, _time, () => true, () => cityReloads++,
+            asn: new GeoDbUpdater(new HttpClient(h), _dir, _time, GeoDbKind.Asn), asnReload: () => asnReloads++);
+        await g.DownloadAsync(CancellationToken.None);
+        Assert.Contains(h.Requests, u => u.ToString().Contains("dbip-city-lite-2026-12"));
+        Assert.Contains(h.Requests, u => u.ToString().Contains("dbip-asn-lite-2026-12"));
+        Assert.Equal((1, 1), (cityReloads, asnReloads));
+        Assert.True(File.Exists(Path.Combine(_dir, "dbip-asn-lite-2026-12.mmdb")));
+        Assert.Equal("ready", g.Status.Status);
+    }
+
+    [Fact]
+    public async Task 運営元のデータが取れなくても位置データは使えて誤りを出さない()
+    {
+        var s = new AppSettings();
+        var h = new Handler(r => r.RequestUri!.ToString().Contains("asn")
+            ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(FakeDbGz()) });
+        int cityReloads = 0, asnReloads = 0;
+        var g = new GeoService(new GeoDbUpdater(new HttpClient(h), _dir, _time), s, _ => { }, _time, () => true, () => cityReloads++,
+            asn: new GeoDbUpdater(new HttpClient(h), _dir, _time, GeoDbKind.Asn), asnReload: () => asnReloads++);
+        await g.DownloadAsync(CancellationToken.None);
+        Assert.Equal((1, 0), (cityReloads, asnReloads));
+        Assert.Equal("ready", g.Status.Status);
+        Assert.Equal(new DateOnly(2026, 12, 5), s.GeoUpdated);
+    }
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    public void 位置データがあり運営元のデータだけ無いときは運営元だけ取り込む(bool cityReady, bool asnReady, bool expected)
+    {
+        var h = new Handler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+        var g = new GeoService(new GeoDbUpdater(new HttpClient(h), _dir, _time), new AppSettings(), _ => { }, _time, () => cityReady, () => { },
+            asn: new GeoDbUpdater(new HttpClient(h), _dir, _time, GeoDbKind.Asn), asnReady: () => asnReady);
+        Assert.Equal(expected, g.ShouldFetchAsn);
+    }
+
+    [Fact]
+    public async Task 運営元だけの取り込みは位置データを取りに行かない()
+    {
+        var h = new Handler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(FakeDbGz()) });
+        var asnReloads = 0;
+        var g = new GeoService(new GeoDbUpdater(new HttpClient(h), _dir, _time), new AppSettings(), _ => { }, _time, () => true, () => { },
+            asn: new GeoDbUpdater(new HttpClient(h), _dir, _time, GeoDbKind.Asn), asnReload: () => asnReloads++, asnReady: () => false);
+        await g.FetchAsnAsync(CancellationToken.None);
+        Assert.All(h.Requests, u => Assert.Contains("dbip-asn-lite", u.ToString()));
+        Assert.Equal(1, asnReloads);
+    }
+
     private sealed class StallStream : Stream
     {
         public override bool CanRead => true;

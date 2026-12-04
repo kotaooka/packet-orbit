@@ -4,7 +4,8 @@ using PacketOrbit.Core.Settings;
 
 namespace PacketOrbit.Core.App;
 
-public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Action<AppSettings> save, TimeProvider time, Func<bool> isReady, Action reload, Action? release = null, TimeSpan? timeout = null)
+public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Action<AppSettings> save, TimeProvider time, Func<bool> isReady, Action reload, Action? release = null, TimeSpan? timeout = null,
+    GeoDbUpdater? asn = null, Action? asnReload = null, Action? asnRelease = null, Func<bool>? asnReady = null)
 {
     private readonly object _lock = new();
     private bool _downloading;
@@ -29,6 +30,16 @@ public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Actio
     }
 
     public bool ShouldAutoUpdate => isReady() && GeoDbUpdater.NeedsUpdate(settings.GeoUpdated, Today);
+
+    public bool ShouldFetchAsn => asn is not null && isReady() && !(asnReady?.Invoke() ?? true);
+
+    public async Task FetchAsnAsync(CancellationToken ct)
+    {
+        if (asn is null) return;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout ?? TimeSpan.FromMinutes(15));
+        await DownloadAsnAsync(asn, limit.Token).ConfigureAwait(false);
+    }
 
     private DateOnly Today => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
 
@@ -59,6 +70,7 @@ public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Actio
             settings.GeoDeclined = false;
             save(settings);
             try { GeoDbUpdater.CleanupOld(Path.GetDirectoryName(path)!, path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            if (asn is not null) await DownloadAsnAsync(asn, limit.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -72,6 +84,21 @@ public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Actio
         {
             lock (_lock) _downloading = false;
             Changed?.Invoke();
+        }
+    }
+
+    private async Task DownloadAsnAsync(GeoDbUpdater updater, CancellationToken ct)
+    {
+        var released = false;
+        try
+        {
+            var path = await updater.DownloadAsync(null, ct, () => { released = true; asnRelease?.Invoke(); }).ConfigureAwait(false);
+            asnReload?.Invoke();
+            try { GeoDbUpdater.CleanupOld(Path.GetDirectoryName(path)!, path, GeoDbKind.Asn); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        catch (Exception)
+        {
+            if (released) asnReload?.Invoke();
         }
     }
 

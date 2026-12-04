@@ -4,11 +4,21 @@ using System.Text;
 
 namespace PacketOrbit.Core.Geo;
 
-public sealed class GeoDbUpdater(HttpClient http, string dir, TimeProvider time)
+public enum GeoDbKind { City, Asn }
+
+public sealed class GeoDbUpdater(HttpClient http, string dir, TimeProvider time, GeoDbKind kind = GeoDbKind.City)
 {
     public static readonly byte[] MetadataMarker = [0xAB, 0xCD, 0xEF, .. Encoding.ASCII.GetBytes("MaxMind.com")];
 
-    public static Uri UrlFor(int year, int month) => new($"https://download.db-ip.com/free/dbip-city-lite-{year:D4}-{month:D2}.mmdb.gz");
+    public static Uri UrlFor(int year, int month) => UrlFor(GeoDbKind.City, year, month);
+
+    public static Uri UrlFor(GeoDbKind kind, int year, int month) => new($"https://download.db-ip.com/free/{FileNameFor(kind, year, month)}.gz");
+
+    public static string Prefix(GeoDbKind kind) => kind == GeoDbKind.Asn ? "dbip-asn-lite-" : "dbip-city-lite-";
+
+    public static string FileNameFor(GeoDbKind kind, int year, int month) => $"{Prefix(kind)}{year:D4}-{month:D2}.mmdb";
+
+    public GeoDbKind Kind => kind;
 
     public static bool NeedsUpdate(DateOnly? last, DateOnly today) => last is null || today.DayNumber - last.Value.DayNumber >= 30;
 
@@ -22,7 +32,7 @@ public sealed class GeoDbUpdater(HttpClient http, string dir, TimeProvider time)
         foreach (var m in months)
         {
             response?.Dispose();
-            response = await http.GetAsync(UrlFor(m.Item1, m.Item2), HttpCompletionOption.ResponseHeadersRead, ct);
+            response = await http.GetAsync(UrlFor(kind, m.Item1, m.Item2), HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.StatusCode == HttpStatusCode.NotFound) continue;
             response.EnsureSuccessStatusCode();
             picked = m;
@@ -33,7 +43,7 @@ public sealed class GeoDbUpdater(HttpClient http, string dir, TimeProvider time)
             response?.Dispose();
             throw new HttpRequestException("位置データのファイルが見つかりませんでした", null, HttpStatusCode.NotFound);
         }
-        var final = Path.Combine(dir, MmdbGeoLookup.FileNameFor(picked.Year, picked.Month));
+        var final = Path.Combine(dir, FileNameFor(kind, picked.Year, picked.Month));
         var part = final + ".part";
         try
         {
@@ -58,9 +68,9 @@ public sealed class GeoDbUpdater(HttpClient http, string dir, TimeProvider time)
         }
     }
 
-    public static void CleanupOld(string dir, string keep)
+    public static void CleanupOld(string dir, string keep, GeoDbKind kind = GeoDbKind.City)
     {
-        foreach (var f in Directory.EnumerateFiles(dir, "dbip-city-lite-*.mmdb*"))
+        foreach (var f in Directory.EnumerateFiles(dir, Prefix(kind) + "*.mmdb*"))
         {
             if (string.Equals(Path.GetFullPath(f), Path.GetFullPath(keep), StringComparison.OrdinalIgnoreCase)) continue;
             TryDelete(f);

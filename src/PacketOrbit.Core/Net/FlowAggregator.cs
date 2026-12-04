@@ -11,13 +11,18 @@ public sealed record FlowSnapshot(
     IReadOnlyList<Proto> Protos,
     double DownPerSec,
     double UpPerSec,
-    double IdleSeconds)
+    double IdleSeconds,
+    long TotalDown = 0,
+    long TotalUp = 0,
+    DateTimeOffset FirstSeen = default,
+    int Pid = 0)
 {
     public double Total => DownPerSec + UpPerSec;
 }
 
-public sealed class FlowAggregator(TimeProvider time, TimeSpan? window = null, TimeSpan? expiry = null)
+public sealed class FlowAggregator(TimeProvider time, TimeSpan? window = null, TimeSpan? expiry = null, int maxKnown = 5000)
 {
+    private readonly Dictionary<string, Known> _known = new(StringComparer.Ordinal);
     private readonly TimeSpan _window = window ?? TimeSpan.FromSeconds(1);
     private readonly TimeSpan _expiry = expiry ?? TimeSpan.FromSeconds(10);
     private readonly Dictionary<string, Flow> _flows = new(StringComparer.Ordinal);
@@ -37,6 +42,15 @@ public sealed class FlowAggregator(TimeProvider time, TimeSpan? window = null, T
                 flow = new Flow(id, process, remote, kind);
                 _flows[id] = flow;
             }
+            if (!_known.TryGetValue(id, out var known))
+            {
+                if (_known.Count >= maxKnown) _known.Remove(_known.MinBy(k => k.Value.LastTouched).Key);
+                known = new Known(e.At);
+                _known[id] = known;
+            }
+            if (e.Direction == Direction.Receive) known.Down += e.Bytes; else known.Up += e.Bytes;
+            known.LastTouched = e.At > known.LastTouched ? e.At : known.LastTouched;
+            flow.Pid = e.Pid;
             flow.Ports.Add(e.RemotePort);
             flow.Protos.Add(e.Proto);
             flow.LastSeen = e.At > flow.LastSeen ? e.At : flow.LastSeen;
@@ -65,9 +79,11 @@ public sealed class FlowAggregator(TimeProvider time, TimeSpan? window = null, T
                     if (s.Dir == Direction.Receive) down += s.Bytes; else up += s.Bytes;
                 }
                 var secs = _window.TotalSeconds;
+                var k = _known.GetValueOrDefault(id);
                 list.Add(new FlowSnapshot(id, flow.Process, flow.Remote, flow.Kind,
                     flow.Ports.Order().ToArray(), flow.Protos.Order().ToArray(),
-                    down / secs, up / secs, idle.TotalSeconds));
+                    down / secs, up / secs, idle.TotalSeconds,
+                    k?.Down ?? 0, k?.Up ?? 0, k?.FirstSeen ?? flow.LastSeen, flow.Pid));
             }
         }
         return list.OrderByDescending(f => f.Total).ThenBy(f => f.IdleSeconds).ThenBy(f => f.Id, StringComparer.Ordinal).ToList();
@@ -82,6 +98,15 @@ public sealed class FlowAggregator(TimeProvider time, TimeSpan? window = null, T
         public HashSet<int> Ports { get; } = [];
         public HashSet<Proto> Protos { get; } = [];
         public DateTimeOffset LastSeen { get; set; } = DateTimeOffset.MinValue;
+        public int Pid { get; set; }
         public Queue<(DateTimeOffset At, Direction Dir, long Bytes)> Samples { get; } = new();
+    }
+
+    private sealed class Known(DateTimeOffset firstSeen)
+    {
+        public DateTimeOffset FirstSeen { get; } = firstSeen;
+        public DateTimeOffset LastTouched { get; set; } = firstSeen;
+        public long Down { get; set; }
+        public long Up { get; set; }
     }
 }
