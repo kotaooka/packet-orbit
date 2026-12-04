@@ -10,12 +10,12 @@ export async function readVersion() {
   return (await readFile(join(root, 'VERSION'), 'utf8')).trim();
 }
 
-export async function buildFonts(outDir) {
+export async function buildFonts(outDir, fonts = FONTS) {
   const fontDir = join(outDir, 'fonts');
   await mkdir(fontDir, { recursive: true });
   let css = '';
   const files = new Set();
-  for (const [pkg, weights] of FONTS) {
+  for (const [pkg, weights] of fonts) {
     for (const w of weights) {
       const src = await readFile(join(root, 'node_modules/@fontsource', pkg, `${w}.css`), 'utf8');
       css += src

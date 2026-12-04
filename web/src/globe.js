@@ -34,7 +34,7 @@ function dotTexture() {
 }
 
 export class Globe {
-  constructor(container, { theme = 'dark', reducedMotion = false, landUrl = './land.json', viewOffsetX = 0.12, interactive = true } = {}) {
+  constructor(container, { theme = 'dark', reducedMotion = false, landUrl = './land.json', viewOffsetX = 0.12, interactive = true, zoom = true } = {}) {
     this.el = container;
     this.theme = theme;
     this.reducedMotion = reducedMotion;
@@ -55,6 +55,7 @@ export class Globe {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 2.2, maxDistance: 8, rotateSpeed: 0.5 });
     this.controls.enabled = interactive;
+    this.controls.enableZoom = zoom;
     this.group = new THREE.Group();
     this.scene.add(this.group);
     this.arcGroup = new THREE.Group();
