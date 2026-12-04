@@ -107,8 +107,13 @@ function activate(step) {
   (STEPS[step] ?? STEPS.none)();
 }
 
+const inView = new Set();
 const io = new IntersectionObserver(entries => {
-  for (const e of entries) if (e.isIntersecting) activate(e.target.dataset.step);
+  for (const e of entries) {
+    if (e.isIntersecting) inView.add(e.target); else inView.delete(e.target);
+  }
+  const now = [...entries].reverse().find(e => e.isIntersecting)?.target ?? [...inView].at(-1);
+  activate(now?.dataset.step ?? 'none');
 }, { rootMargin: '-45% 0px -45% 0px' });
 document.querySelectorAll('[data-step]').forEach(el => io.observe(el));
 
