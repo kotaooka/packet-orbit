@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja" data-version="__VERSION__" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'">
+<title>packet-orbit</title>
+<link rel="stylesheet" href="./fonts.css">
+<link rel="stylesheet" href="./app.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<div class="stage" id="stage" tabindex="0" aria-label="通信先の地球儀。矢印キーで回せます"></div>
+<svg class="leader" id="leader" aria-hidden="true"><line id="leaderLine"></line><circle id="leaderDot" r="3.5"></circle></svg>
+
+<header class="bar">
+  <h1 class="brand">packet-orbit</h1>
+  <div class="totals" aria-live="off">
+    <div class="tot"><span class="lbl">受信</span><span id="totDown"><b class="num">0</b><span class="unit">B/s</span></span></div>
+    <div class="tot"><span class="lbl">送信</span><span id="totUp"><b class="num">0</b><span class="unit">B/s</span></span></div>
+    <div class="tot"><span class="lbl">相手</span><b class="num" id="totCount">0</b></div>
+  </div>
+  <div class="bar-end">
+    <button type="button" class="pill" id="originBtn" title="出発点を変える"><span class="lbl">出発点</span><span id="originName">未設定</span></button>
+    <button type="button" class="pill icon" id="settingsBtn" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"/></svg></button>
+  </div>
+</header>
+
+<aside class="legend panel" id="legend" hidden>
+  <h2>アプリ</h2>
+  <ul id="appList"></ul>
+  <p class="hint" id="legendNote"></p>
+</aside>
+
+<section class="card panel" id="card" hidden aria-live="polite"></section>
+
+<div class="empty" id="empty" hidden>
+  <p class="empty-title">今は通信がありません</p>
+  <p>アプリが通信を始めると、ここに光の弧が現れます。</p>
+</div>
+
+<div class="toast panel" id="toast" hidden role="status"></div>
+
+<footer class="foot">
+  <span>位置データ <a href="https://db-ip.com" data-external>DB-IP</a>（CC BY 4.0）</span>
+  <span id="ver">v0.0.0</span>
+  <a id="repo" href="https://github.com/kotaooka/packet-orbit" data-external>GitHub</a>
+</footer>
+
+<dialog class="dlg panel" id="originDlg" aria-labelledby="originTitle">
+  <h2 id="originTitle">出発点の都市を選んでください</h2>
+  <p class="dlg-lead">あなたの PC がある場所に近い都市を選ぶと、そこから光の弧が伸びます。あとから設定で変えられます。</p>
+  <input type="search" id="citySearch" placeholder="都市・都道府県・国の名前で探す" autocomplete="off" aria-label="都市を探す">
+  <ul class="cities" id="cityList"></ul>
+  <div class="dlg-actions"><button type="button" class="btn" id="originClose" hidden>閉じる</button></div>
+</dialog>
+
+<dialog class="dlg panel" id="geoDlg" aria-labelledby="geoTitle">
+  <h2 id="geoTitle">位置データを取り込みますか？</h2>
+  <p class="dlg-lead">通信相手の国と都市を調べるため、DB-IP の無料の位置データ（約 60 MB）を download.db-ip.com から取り込みます。調べるのはこの PC の中だけで、通信の記録をどこかに送ることはありません。</p>
+  <p class="dlg-lead">取り込まない場合、弧は描かれず、相手の一覧だけが表示されます。あとから設定で取り込めます。</p>
+  <div class="dlg-actions"><button type="button" class="btn" id="geoNo">今はしない</button><button type="button" class="btn primary" id="geoYes">取り込む</button></div>
+</dialog>
+
+<dialog class="dlg panel" id="settings" aria-labelledby="setTitle">
+  <h2 id="setTitle">設定</h2>
+  <section class="set-row">
+    <h3>出発点</h3>
+    <div class="set-line"><span id="settingsOrigin">未設定</span><button type="button" class="btn" id="setOrigin">変える</button></div>
+  </section>
+  <section class="set-row">
+    <h3>テーマ</h3>
+    <div class="seg" role="radiogroup" aria-label="テーマ">
+      <label><input type="radio" name="theme" value="system"><span>システムに合わせる</span></label>
+      <label><input type="radio" name="theme" value="light"><span>ライト</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>ダーク</span></label>
+    </div>
+  </section>
+  <section class="set-row">
+    <h3>位置データ</h3>
+    <div class="set-line"><span id="geoStatus"></span><button type="button" class="btn" id="geoBtn">取り込む</button></div>
+    <p class="set-note">IP アドレスの位置データは <a href="https://db-ip.com" data-external>DB-IP.com</a> の IP Geolocation Lite（CC BY 4.0）を使っています。月に一度、新しい版を取り込みます。位置はおおよそで、大手のサービスは実際とは違う国に表示されることがあります。</p>
+  </section>
+  <div class="dlg-actions"><button type="button" class="btn primary" id="settingsClose">閉じる</button></div>
+</dialog>
+
+<div class="fatal" id="fatal" hidden role="alert">
+  <div class="panel fatal-box"><h2>通信を見られませんでした</h2><p id="fatalMsg"></p></div>
+</div>
+</body>
+</html>
