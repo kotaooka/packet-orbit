@@ -28,22 +28,49 @@ before(async () => {
 
 after(async () => { await browser?.close(); server?.close(); });
 
-async function open(viewport) {
+async function open(viewport, path = '') {
   const page = await browser.newPage({ viewport });
   const errors = [];
+  const failed = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(base);
+  page.on('response', r => { if (r.status() >= 400) failed.push(r.url()); });
+  page.errors = errors;
+  page.failed = failed;
+  await page.goto(base + path);
   await page.waitForFunction(() => window.__site && document.body.classList.contains('ready'));
   await page.evaluate(() => window.__site.globe.ready);
   return { page, errors };
 }
 
 const centerOn = (page, selector) => page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center', behavior: 'instant' }), selector);
+const LANGS = [
+  { path: '', lang: 'en', title: 'What you see', down: 'Down', country: 'Singapore', other: 'ja/' },
+  { path: 'ja/', lang: 'ja', title: '見えるもの', down: '受信', country: 'シンガポール', other: '' },
+];
+
+for (const l of LANGS) {
+  test(`${l.lang} のページが読み込めて、カードの文言とことばの切り替えが合っている`, async () => {
+    const { page, errors } = await open({ width: 1280, height: 800 }, l.path);
+    assert.equal(await page.evaluate(() => document.documentElement.lang), l.lang);
+    assert.equal(await page.locator('#seeTitle').textContent(), l.title);
+    assert.equal(new URL(await page.locator('a.lang').evaluate(a => a.href)).pathname, new URL(base + l.other).pathname);
+    assert.ok(await page.evaluate(() => window.__site.globe.ready.then(() => true)));
+    await centerOn(page, '[data-step=detail]');
+    await page.waitForFunction(() => !document.getElementById('card').hidden && document.getElementById('card').classList.contains('open'));
+    const text = await page.locator('#card').textContent();
+    assert.ok(text.includes(l.down), text);
+    assert.ok(text.includes(l.country), text);
+    assert.deepEqual(page.failed, []);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}
+
 const cardOpen = page => page.evaluate(() => !document.getElementById('card').hidden && document.getElementById('card').classList.contains('open'));
 
-for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
-  test(`説明の 3 つ目で開いたカードは、下へ過ぎると閉じる（${viewport.width}px）`, async () => {
-    const { page, errors } = await open(viewport);
+for (const [viewport, path] of [[{ width: 1280, height: 800 }, ''], [{ width: 375, height: 812 }, ''], [{ width: 1280, height: 800 }, 'ja/']]) {
+  test(`説明の 3 つ目で開いたカードは、下へ過ぎると閉じる（${viewport.width}px、/${path}）`, async () => {
+    const { page, errors } = await open(viewport, path);
     await centerOn(page, '[data-step=detail]');
     await page.waitForFunction(() => !document.getElementById('card').hidden && document.getElementById('card').classList.contains('open'));
     await centerOn(page, '#privacy');

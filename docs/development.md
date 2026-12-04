@@ -8,7 +8,7 @@
 | `src/PacketOrbit/` | WPF のアプリ本体（net9.0-windows）。WebView2 の窓、ETW の受け取り（`EtwCapture`）、起動時の管理者の確認 |
 | `tests/PacketOrbit.Core.Tests/` | Core の単体テスト（xUnit） |
 | `web/` | アプリの画面（three.js）。`web/src/main.js` が入口。WebView2 の外で開くとデモ用のデータで動く（`?demo=live|static|empty|first-run|nogeo`） |
-| `site/` | 紹介サイト。`web/src/` の地球儀を共有している |
+| `site/` | 紹介サイト。英語の `index.html`（既定）と日本語の `ja/index.html`。`web/src/` の地球儀を共有している。カードの文言は `site/src/site.js` で `<html lang>` に合わせて切り替える |
 | `tests/web/` | 画面の自動テスト（node:test＋Playwright） |
 | `scripts/` | ビルド（`build-web.mjs`・`build-site.mjs`）、スクリーンショットと録画（`shoot-app.mjs`・`shoot-site.mjs`）、アイコン（`make-icon.mjs`）、検査（`check-web.mjs`・`check-leaks.py`） |
 | `design/` | デザインの案と決定（`decision.md`）、アイコン、スクリーンショット |

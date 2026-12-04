@@ -14,8 +14,11 @@ export async function buildSite(outDir = join(root, 'dist/site')) {
   await buildFonts(outDir, [['zen-kaku-gothic-new', [400, 700]], ['outfit', [500, 600]]]);
   await copyFile(join(root, 'site/site.css'), join(outDir, 'site.css'));
   for (const f of await readdir(join(root, 'site/assets'))) await copyFile(join(root, 'site/assets', f), join(outDir, 'assets', f));
-  const html = (await readFile(join(root, 'site/index.html'), 'utf8')).replaceAll('__VERSION__', version);
-  await writeFile(join(outDir, 'index.html'), html);
+  for (const page of ['index.html', 'ja/index.html']) {
+    const html = (await readFile(join(root, 'site', page), 'utf8')).replaceAll('__VERSION__', version);
+    await mkdir(dirname(join(outDir, page)), { recursive: true });
+    await writeFile(join(outDir, page), html);
+  }
   await writeFile(join(outDir, '.nojekyll'), '');
   return outDir;
 }
