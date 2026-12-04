@@ -12,9 +12,15 @@ public sealed class SnapshotBuilder(IGeoLookup geo, DnsCache dns, IAsnLookup? as
     {
         var totals = new TotalsDto(flows.Sum(f => f.DownPerSec), flows.Sum(f => f.UpPerSec), flows.Count);
         var dtos = flows.Take(MaxFlows).Select(ToDto).ToList();
-        var o = origin is null ? null : new OriginDto(origin.Id, origin.Name, origin.Lat, origin.Lon);
-        return new SnapshotMessage(at, o, totals, dtos);
+        return new SnapshotMessage(at, OriginOf(origin), totals, dtos);
     }
+
+    public IReadOnlyList<FlowDto> Describe(IReadOnlyList<FlowSnapshot> flows) => flows.Select(ToDto).ToList();
+
+    public static SnapshotMessage BuildFrom(IReadOnlyList<FlowDto> all, City? origin, DateTimeOffset at) =>
+        new(at, OriginOf(origin), new TotalsDto(all.Sum(f => f.Down), all.Sum(f => f.Up), all.Count), all.Take(MaxFlows).ToList());
+
+    private static OriginDto? OriginOf(City? origin) => origin is null ? null : new OriginDto(origin.Id, origin.Name, origin.Lat, origin.Lon);
 
     private FlowDto ToDto(FlowSnapshot f)
     {

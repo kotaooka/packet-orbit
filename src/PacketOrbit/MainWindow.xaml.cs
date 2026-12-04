@@ -10,8 +10,10 @@ using Microsoft.Web.WebView2.Core;
 using PacketOrbit.Core.App;
 using PacketOrbit.Core.Bridge;
 using PacketOrbit.Core.Geo;
+using PacketOrbit.Core.History;
 using PacketOrbit.Core.Net;
 using PacketOrbit.Core.Settings;
+using PacketOrbit.Core.Win;
 
 namespace PacketOrbit;
 
@@ -26,7 +28,14 @@ public partial class MainWindow : Window
     private readonly DnsCache _dns = new(TimeProvider.System);
     private readonly FlowAggregator _flows = new(TimeProvider.System);
     private readonly MmdbGeoLookup? _mmdb;
+    private readonly MmdbAsnLookup? _asnDb;
     private readonly IGeoLookup _geo;
+    private readonly IAsnLookup _asn;
+    private readonly HistoryStore _history;
+    private readonly HistoryRecorder _recorder;
+    private readonly ProcessInfoService _processes = new(new WindowsProcessInspector());
+    private readonly DispatcherTimer _purgeTimer = new() { Interval = TimeSpan.FromHours(1) };
+    private IReadOnlyList<FlowDto> _current = [];
     private readonly SnapshotBuilder _builder;
     private readonly GeoService _geoService;
     private readonly HostController _controller;
@@ -48,18 +57,35 @@ public partial class MainWindow : Window
         if (App.Demo)
         {
             _geo = DemoTraffic.Geo;
+            _asn = DemoTraffic.Asn;
             DemoTraffic.SeedDns(_dns);
+            _history = HistoryStore.InMemory(DemoTraffic.HistoryRows(DateTimeOffset.UtcNow, TimeSpan.FromHours(2)));
         }
         else
         {
             _mmdb = new MmdbGeoLookup(AppPaths.Geo);
-            _mmdb.Reload();
             _geo = _mmdb;
+            _asnDb = new MmdbAsnLookup(AppPaths.Geo);
+            _asn = _asnDb;
+            _history = OpenHistory();
         }
-        _builder = new SnapshotBuilder(_geo, _dns);
-        _geoService = new GeoService(new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System), _settings, Save, TimeProvider.System, () => _geo.IsReady, () => _mmdb?.Reload(), () => _mmdb?.Unload());
+        _recorder = new HistoryRecorder(_history, () => _settings.HistoryDays);
+        _builder = new SnapshotBuilder(_geo, _dns, _asn);
+        _geoService = new GeoService(new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System), _settings, Save, TimeProvider.System, () => _geo.IsReady, () => _mmdb?.Reload(), () => _mmdb?.Unload(),
+            asn: new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System, GeoDbKind.Asn), asnReload: () => _asnDb?.Reload(), asnRelease: () => _asnDb?.Unload(), asnReady: () => _asn.IsReady);
         _geoService.Changed += () => Dispatcher.BeginInvoke(() => _controller!.SendState());
-        _controller = new HostController(_settings, _version, () => _geoService.Status, StartGeoDownload, OpenExternal, Post, Save);
+        var services = new HostServices
+        {
+            CurrentFlows = () => _current,
+            Describe = _processes.Describe,
+            Reveal = RevealInExplorer,
+            SaveFile = (name, kind, bytes) => Dispatcher.Invoke(() => SaveWithDialog(name, kind, bytes)),
+            CapturePng = () => Dispatcher.Invoke(CapturePngAsync),
+            PickHistoryFile = () => Dispatcher.Invoke(PickHistoryFile),
+            History = _history,
+        };
+        _controller = new HostController(_settings, _version, () => _geoService.Status, StartGeoDownload, OpenExternal, Post, Save, services);
+        _controller.HistoryChanged += PurgeHistory;
         _controller.ThemeChanged += _ => Dispatcher.BeginInvoke(ApplyTitleBar);
         _controller.Ready += () => { if (_fatal is not null) Post(Messages.ToJson(new FatalMessage(_fatal))); };
 
@@ -68,6 +94,56 @@ public partial class MainWindow : Window
         Loaded += async (_, _) => await InitAsync();
         Closing += (_, _) => Shutdown();
         _timer.Tick += (_, _) => Tick();
+        _purgeTimer.Tick += (_, _) => PurgeHistory();
+    }
+
+    private static HistoryStore OpenHistory()
+    {
+        try { return new HistoryStore(AppPaths.History); }
+        catch (Exception) { return HistoryStore.InMemory([]); }
+    }
+
+    private void PurgeHistory()
+    {
+        if (App.Demo || _settings.HistoryDays <= 0) return;
+        try { _history.Purge(DateTimeOffset.UtcNow.AddDays(-_settings.HistoryDays)); }
+        catch (Exception) { }
+    }
+
+    private static void RevealInExplorer(string path)
+    {
+        if (!File.Exists(path)) return;
+        try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{path}\"") { UseShellExecute = false }); }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    private string? SaveWithDialog(string name, string kind, byte[] bytes)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = name,
+            Filter = kind switch { "csv" => "CSV（*.csv）|*.csv", "png" => "PNG 画像（*.png）|*.png", _ => "packet-orbit の記録（*.json）|*.json" },
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+        if (dlg.ShowDialog(this) != true) return null;
+        File.WriteAllBytes(dlg.FileName, bytes);
+        return dlg.FileName;
+    }
+
+    private string? PickHistoryFile()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "packet-orbit の記録（*.json）|*.json", CheckFileExists = true };
+        return dlg.ShowDialog(this) == true ? dlg.FileName : null;
+    }
+
+    private async Task<byte[]?> CapturePngAsync()
+    {
+        if (Web.CoreWebView2 is null) return null;
+        using var ms = new MemoryStream();
+        await Web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+        return ms.ToArray();
     }
 
     private async Task InitAsync()
@@ -118,7 +194,10 @@ public partial class MainWindow : Window
         StartCapture();
         core.Navigate(AppOrigin + "index.html");
         _timer.Start();
+        _purgeTimer.Start();
+        PurgeHistory();
         if (_geoService.ShouldAutoUpdate) StartGeoDownload();
+        else if (_geoService.ShouldFetchAsn) _ = _geoService.FetchAsnAsync(_cts.Token);
     }
 
     private void StartCapture()
@@ -141,7 +220,10 @@ public partial class MainWindow : Window
         {
             foreach (var e in DemoTraffic.Tick(_demoTick++, now)) _flows.Add(e);
         }
-        Post(Messages.ToJson(_builder.Build(_flows.Snapshot(), _controller.Origin, now)));
+        var all = _builder.Describe(_flows.Snapshot());
+        _current = all;
+        try { _recorder.Add(all, now); } catch (Exception) { }
+        Post(Messages.ToJson(SnapshotBuilder.BuildFrom(all, _controller.Origin, now)));
     }
 
     private void StartGeoDownload() => _ = _geoService.DownloadAsync(_cts.Token);
@@ -227,6 +309,10 @@ public partial class MainWindow : Window
         }
         _cts.Cancel();
         _capture?.Dispose();
+        _purgeTimer.Stop();
+        try { _recorder.Flush(); } catch (Exception) { }
+        _history.Dispose();
         _mmdb?.Dispose();
+        _asnDb?.Dispose();
     }
 }

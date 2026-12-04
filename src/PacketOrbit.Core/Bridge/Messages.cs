@@ -25,7 +25,10 @@ public sealed record CityDto(string Id, string Name, string Country, string? Reg
 
 public sealed record GeoStatusDto(string Status, string? Updated, double? Progress, string? Message);
 
-public sealed record StateMessage(string Version, string Theme, string? OriginId, bool NeedsOrigin, GeoStatusDto Geo, IReadOnlyList<CityDto> Cities)
+public sealed record HistoryStateDto(int Days, string Source, string? FileName, long SizeBytes, long? First, long? Last);
+
+public sealed record StateMessage(string Version, string Theme, string? OriginId, bool NeedsOrigin, GeoStatusDto Geo, IReadOnlyList<CityDto> Cities,
+    string View = "globe", HistoryStateDto? History = null)
 {
     public string Type => "state";
 }
