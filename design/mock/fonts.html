@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>書体の候補</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+2:wght@400;700&family=Rajdhani:wght@600;700&family=BIZ+UDPGothic:wght@400;700&family=Chakra+Petch:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&family=Oxanium:wght@500;600&family=Outfit:wght@400;500&family=Sora:wght@400;600&family=Zen+Maru+Gothic:wght@400;700&family=Quicksand:wght@500;600&family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=Shippori+Mincho+B1:wght@600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; }
+body { padding: 28px; font-size: 14px; }
+body.a { background: #061A1E; color: #D8F3EE; --sub: #86B3AC; --line: rgba(127,242,214,.18); --acc: #2FE0C8; }
+body.b { background: #0C0A26; color: #E8E6FF; --sub: #A3A0D6; --line: rgba(180,176,255,.18); --acc: #A99BFF; }
+body.c { background: #081F2E; color: #E2F2F5; --sub: #8FB4BE; --line: rgba(143,211,224,.22); --acc: #6FA8FF; }
+h1 { font: 700 15px "BIZ UDPGothic", sans-serif; color: var(--sub); margin-bottom: 18px; }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.cand { border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+.tag { font: 700 13px "BIZ UDPGothic", sans-serif; color: var(--acc); }
+.why { font: 400 12px "BIZ UDPGothic", sans-serif; color: var(--sub); margin: 4px 0 16px; line-height: 1.6; min-height: 3.2em; }
+.place { font-size: 34px; line-height: 1.15; }
+.place small { font-size: 16px; color: var(--sub); margin-left: 10px; }
+.nums { display: flex; gap: 22px; margin: 14px 0 8px; font-variant-numeric: tabular-nums; }
+.nums b { font-size: 30px; font-weight: 600; }
+.nums span { font-size: 12px; color: var(--sub); margin-left: 4px; }
+.body { line-height: 1.75; font-size: 15px; margin-top: 8px; }
+.meta { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font-size: 13px; }
+.size { margin-top: 12px; font: 400 11px "BIZ UDPGothic", sans-serif; color: var(--sub); }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<div class="row" id="row"></div>
+<script>
+const d = new URLSearchParams(location.search).get('d') || 'a';
+document.body.className = d;
+const SETS = {
+  a: { title: 'A 案「管制レーダー」の書体の候補', c: [
+    ['書体 1（モックアップに使用）', 'M PLUS 2', 'Rajdhani', '計器の目盛りのような角ばった数字。本文は技術的で端正', '和文 2 太さ＋欧文 2 太さ（同梱時の容量は実装時に測って報告）'],
+    ['書体 2', 'BIZ UDPGothic', 'Chakra Petch', '角を落とした HUD 風の数字。本文は読み間違えにくい UD 書体', '和文 2 太さ＋欧文 2 太さ（同梱時の容量は実装時に測って報告）'],
+    ['書体 3', 'Zen Kaku Gothic New', 'Oxanium', '電子機器の表示を思わせる四角い数字。本文は軽やか', '和文 2 太さ＋欧文 2 太さ（同梱時の容量は実装時に測って報告）'],
+  ]},
+  b: { title: 'B 案「軌道」の書体の候補', c: [
+    ['書体 1（モックアップに使用）', 'Zen Kaku Gothic New', 'Outfit', '軌道の円弧に合う丸みのある幾何学的な数字。本文はすっきり', '和文 2 太さ＋欧文 2 太さ（同梱時の容量は実装時に測って報告）'],
+    ['書体 2', 'M PLUS 2', 'Sora', '幅の広いゆったりした数字で宇宙らしい間のある印象', '和文 2 太さ＋欧文 2 太さ（同梱時の容量は実装時に測って報告）'],
+    ['書体 3', 'Zen Maru Gothic', 'Quicksand', '丸ゴシックでやわらかく、眺めて楽しむ方向に寄せる', '和文 2 太さ＋欧文 2 太さ（同梱時の容量は実装時に測って報告）'],
+  ]},
+  c: { title: 'C 案「海図」の書体の候補', c: [
+    ['書体 1（モックアップに使用）', 'BIZ UDPGothic', 'Barlow Condensed', '海図の水深の数字のような細長い数字。本文は読み間違えにくい UD 書体', '和文 2 太さ＋欧文 2 太さ（同梱時の容量は実装時に測って報告）'],
+    ['書体 2', 'Zen Kaku Gothic New', 'IBM Plex Sans Condensed', '測量の記録のような実務的な数字', '和文 2 太さ＋欧文 2 太さ（同梱時の容量は実装時に測って報告）'],
+    ['書体 3', 'Shippori Mincho B1', 'Barlow Condensed', '地名の見出しを古い海図の明朝で。本文は BIZ UDPGothic', '和文 2 太さ＋欧文 2 太さ（同梱時の容量は実装時に測って報告）'],
+  ]},
+};
+const s = SETS[d];
+document.getElementById('title').textContent = s.title;
+document.getElementById('row').innerHTML = s.c.map(([tag, jp, num, why, size], i) => {
+  const head = (d === 'c' && i === 2) ? `'${jp}'` : `'${num}', '${jp}'`;
+  const body = (d === 'c' && i === 2) ? "'BIZ UDPGothic'" : `'${jp}'`;
+  return `<div class="cand">
+    <div class="tag">${tag}</div>
+    <div class="why">本文：${jp}／数字：${num}<br>${why}</div>
+    <div class="place" style="font-family:${head};font-weight:${d==='c'&&i===2?700:600}">アメリカ<small style="font-family:${body}">オレゴン州</small></div>
+    <div class="nums" style="font-family:'${num}'"><div><b>11.4</b><span>MB/s</span></div><div><b>2.53</b><span>MB/s</span></div><div><b>7,887</b><span>km</span></div></div>
+    <p class="body" style="font-family:${body}">Chrome が api.example-ai.com と通信しています。受信は毎秒 501 KB、送信は 95 KB です。</p>
+    <div class="meta" style="font-family:${body}"><span>IP アドレス</span><span style="font-family:'${num}';font-size:15px">104.18.32.47</span></div>
+    <div class="size">重さ：${size}</div>
+  </div>`;
+}).join('');
+</script>
+</body>
+</html>

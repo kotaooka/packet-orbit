@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>C 案 海図 — packet-orbit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+:root {
+  --f-body: "BIZ UDPGothic"; --f-num: "Barlow Condensed"; --f-head: "Barlow Condensed"; --head-w: 600; --head-ls: .01em; --num-w: 600;
+  --r-panel: 6px; --r-item: 4px; --blur: 14px; --leader-dash: 6 4;
+}
+[data-theme=dark] {
+  --bg: linear-gradient(180deg, #0A2536 0%, #081F2E 50%, #061825 100%);
+  --ink: #E2F2F5; --ink-2: #8FB4BE; --panel: rgba(6,28,40,.6); --panel-solid: #0A2536; --panel-line: rgba(143,211,224,.22);
+  --hover: rgba(143,211,224,.08); --track: rgba(143,211,224,.14); --focus: #8FD3E0; --leader: #8FD3E0;
+  --panel-shadow: 0 16px 40px rgba(0,8,14,.4);
+}
+[data-theme=light] {
+  --bg: linear-gradient(180deg, #DCEEF1 0%, #CFE6EA 55%, #C2DDE2 100%);
+  --ink: #123540; --ink-2: #4E7380; --panel: rgba(250,252,250,.62); --panel-solid: #F4F8F7; --panel-line: rgba(47,93,107,.22);
+  --hover: rgba(47,93,107,.07); --track: rgba(47,93,107,.12); --focus: #2F5D6B; --leader: #2F5D6B;
+  --panel-shadow: 0 14px 34px rgba(30,70,84,.14);
+}
+/* 海図の凡例枠：二重の罫 */
+.legend, .card { outline: 1px solid var(--panel-line); outline-offset: 4px; }
+.app .sw, .c-app .sw { border-radius: 2px; transform: rotate(45deg); box-shadow: none; width: 10px; height: 10px; }
+.app .meter, .app .meter i { border-radius: 0; }
+.c-place { font-size: 34px; }
+/* 海図の方眼（緯線・経線の目盛り） */
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+  background-image: linear-gradient(var(--track) 1px, transparent 1px), linear-gradient(90deg, var(--track) 1px, transparent 1px);
+  background-size: 80px 80px; mask-image: radial-gradient(70% 70% at 40% 50%, transparent 40%, #000 90%);
+}
+</style>
+</head>
+<body>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }</script>
+<script type="module">
+import { start, theme } from './ui.js';
+const dark = theme === 'dark';
+start(() => ({
+  landStyle: 'texture', autoRotate: false,
+  view: { lat: 26, lon: 158, dist: 4.4 }, viewOffsetX: 0.12,
+  arcHeight: 0.1, arcWidth: [0.003, 0.009], glowScale: 2.2, glowOpacity: dark ? 0.16 : 0.12, arcOpacity: 1,
+  packets: 'dash', additive: false,
+  atmosphere: { color: dark ? '#8FD3E0' : '#2F5D6B', power: 4, intensity: dark ? 0.35 : 0.22, additive: dark },
+  paintTexture(ctx, W, H, path, land, grat) {
+    ctx.fillStyle = dark ? '#0B2B3D' : '#CFE6EA'; ctx.fillRect(0, 0, W, H);
+    // 等深線：陸から離れるほど深い色に
+    const rings = dark
+      ? [[70, '#0E3348'], [46, '#123B52'], [28, '#16445C'], [14, '#1B4E66']]
+      : [[70, '#C3DFE4'], [46, '#B6D8DE'], [28, '#A8D0D8'], [14, '#9CC7D0']];
+    ctx.lineJoin = 'round';
+    for (const [w, c] of rings) { ctx.beginPath(); path(land); ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(); }
+    for (const [w] of rings) { ctx.beginPath(); path(land); ctx.lineWidth = w + 1.5; ctx.strokeStyle = dark ? 'rgba(143,211,224,.10)' : 'rgba(47,93,107,.10)'; ctx.stroke(); }
+    ctx.beginPath(); path(grat); ctx.lineWidth = 1.4; ctx.strokeStyle = dark ? 'rgba(143,211,224,.12)' : 'rgba(47,93,107,.14)'; ctx.stroke();
+    ctx.beginPath(); path(land); ctx.fillStyle = dark ? '#25404A' : '#EFE6D2'; ctx.fill();
+    ctx.lineWidth = 2.4; ctx.strokeStyle = dark ? '#8FD3E0' : '#2F5D6B'; ctx.stroke();
+  },
+  colors: dark ? {
+    origin: '#FFFFFF',
+    apps: { chrome: '#6FA8FF', steam: '#FF7B5C', discord: '#E8C25A', onedrive: '#5FD39A', spotify: '#7FE3E6', system: '#C79BFF' },
+  } : {
+    origin: '#123540',
+    apps: { chrome: '#2B4C9B', steam: '#D2452A', discord: '#B07D12', onedrive: '#2E7A50', spotify: '#1C8C9A', system: '#7A4AA6' },
+  },
+}));
+</script>
+</body>
+</html>

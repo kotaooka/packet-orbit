@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>A 案 管制レーダー — packet-orbit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+2:wght@400;500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+:root {
+  --f-body: "M PLUS 2"; --f-num: "Rajdhani"; --f-head: "Rajdhani"; --head-w: 700; --head-ls: .02em; --num-w: 600;
+  --r-panel: 14px; --r-item: 8px; --blur: 16px; --leader-dash: 4 3;
+}
+[data-theme=dark] {
+  --bg: radial-gradient(120% 90% at 38% 50%, #0B2A2E 0%, #061A1E 55%, #04121A 100%);
+  --ink: #D8F3EE; --ink-2: #86B3AC; --panel: rgba(8,34,38,.62); --panel-solid: #0B2A2E; --panel-line: rgba(127,242,214,.16);
+  --hover: rgba(127,242,214,.08); --track: rgba(127,242,214,.12); --focus: #7FF2D6; --leader: #7FF2D6;
+  --panel-shadow: 0 20px 50px rgba(0,0,0,.35);
+}
+[data-theme=light] {
+  --bg: radial-gradient(120% 90% at 38% 50%, #EEF5F3 0%, #DCE9E6 60%, #CBDCD8 100%);
+  --ink: #0E2A2A; --ink-2: #4B6F6A; --panel: rgba(244,250,248,.66); --panel-solid: #F1F7F5; --panel-line: rgba(14,90,80,.16);
+  --hover: rgba(14,140,120,.08); --track: rgba(14,90,80,.12); --focus: #0E8C78; --leader: #0E8C78;
+  --panel-shadow: 0 18px 40px rgba(30,70,64,.14);
+}
+body { background: var(--bg); }
+/* 走査線の格子（レーダー画面の目盛り） */
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none;
+  background-image: radial-gradient(circle at 38% 52%, transparent 0 260px, color-mix(in srgb, var(--leader) 10%, transparent) 260px 261px, transparent 261px 340px, color-mix(in srgb, var(--leader) 7%, transparent) 340px 341px, transparent 341px);
+}
+.brand { text-transform: lowercase; }
+</style>
+</head>
+<body>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }</script>
+<script type="module">
+import { start } from './ui.js';
+start(theme => {
+  const dark = theme === 'dark';
+  return {
+    landStyle: 'dots', dotSize: 0.02, autoRotate: false,
+    view: { lat: 22, lon: 158, dist: 4.6 }, viewOffsetX: 0.12,
+    arcHeight: 0.28, arcWidth: [0.0022, 0.0075], glowScale: 3.4, glowOpacity: dark ? 0.18 : 0.12,
+    packetSize: 0.04, additive: dark,
+    sweep: { color: dark ? '#7FF2D6' : '#0E8C78', intensity: dark ? 0.32 : 0.28, speed: 0.7, additive: dark },
+    atmosphere: { color: dark ? '#3BD6B4' : '#0E8C78', power: 3.6, intensity: dark ? 0.42 : 0.3, additive: dark },
+    colors: dark ? {
+      ocean: '#08242A', oceanOpacity: 0.92, land: '#5FD0C2', origin: '#E8FFF9',
+      apps: { chrome: '#2FE0C8', steam: '#FFB547', discord: '#FF5FB0', onedrive: '#B6F04A', spotify: '#5CC8FF', system: '#FF7A66' },
+    } : {
+      ocean: '#C7DCD8', oceanOpacity: 0.95, land: '#3F7D75', origin: '#0E2A2A',
+      apps: { chrome: '#0E9C86', steam: '#D98400', discord: '#D1338A', onedrive: '#5E9A00', spotify: '#1E88C8', system: '#E0503C' },
+    },
+  };
+});
+</script>
+</body>
+</html>

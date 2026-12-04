@@ -1,0 +1,104 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Decide version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version '$version' is not in the form x.y.z"
+            exit 1
+          fi
+          if [ "$version" = "0.0.0" ]; then
+            echo "Version 0.0.0 is not released" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag="v${version}"
+          if out=$(gh release view "$tag" 2>&1); then
+            echo "$tag is already released; nothing to do" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif ! printf '%s' "$out" | grep -qi "not found"; then
+            echo "::error::Could not check release $tag: $out"
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null && [ "$(git rev-parse "$tag^{commit}")" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag $tag already exists on another commit without a release; delete the tag or raise the version"
+            exit 1
+          fi
+          {
+            echo "skip=false"
+            echo "version=$version"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@v6.1.0
+        if: steps.version.outputs.skip == 'false'
+        with:
+          dotnet-version: "9.0.x"
+      - uses: actions/setup-node@v7.2.0
+        if: steps.version.outputs.skip == 'false'
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Test
+        if: steps.version.outputs.skip == 'false'
+        run: |
+          npm ci
+          npm test
+          dotnet test --configuration Release
+      - name: Build
+        if: steps.version.outputs.skip == 'false'
+        run: |
+          node scripts/build-app-web.mjs
+          dotnet publish src/PacketOrbit/PacketOrbit.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/packet-orbit
+      - name: Release notes
+        if: steps.version.outputs.skip == 'false'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' --exclude "$TAG" HEAD 2>/dev/null || true)
+          {
+            echo "## 変更点"
+            if [ -n "$prev" ]; then
+              git log --no-merges --pretty='- %s' "${prev}..HEAD"
+            else
+              git log --no-merges --pretty='- %s' -n 30
+            fi
+            echo
+            echo "インストール方法は README を参照してください。"
+          } > release-notes.md
+      - name: Publish
+        if: steps.version.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          name="packet-orbit-${TAG}-win-x64.zip"
+          (cd publish && 7z a -tzip "../$name" packet-orbit >/dev/null)
+          gh release create "$TAG" "$name" --target "$GITHUB_SHA" --title "packet-orbit ${TAG}" --notes-file release-notes.md --latest

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>B 案 軌道 — packet-orbit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+:root {
+  --f-body: "Zen Kaku Gothic New"; --f-num: "Outfit"; --f-head: "Outfit"; --head-w: 500; --head-ls: -.01em; --num-w: 500;
+  --r-panel: 24px; --r-item: 14px; --blur: 22px;
+}
+[data-theme=dark] {
+  --bg: radial-gradient(90% 80% at 40% 50%, #1A1650 0%, #0C0A26 60%, #07061A 100%);
+  --ink: #E8E6FF; --ink-2: #A3A0D6; --panel: rgba(28,24,76,.5); --panel-solid: #1A1650; --panel-line: rgba(180,176,255,.16);
+  --hover: rgba(180,176,255,.09); --track: rgba(180,176,255,.12); --focus: #B4B0FF; --leader: rgba(200,196,255,.7);
+  --panel-shadow: 0 30px 80px rgba(4,2,20,.5), inset 0 1px 0 rgba(255,255,255,.06);
+}
+[data-theme=light] {
+  --bg: radial-gradient(90% 80% at 40% 50%, #FFFFFF 0%, #EEEBFA 55%, #DCD7F2 100%);
+  --ink: #1C1846; --ink-2: #5E5990; --panel: rgba(255,255,255,.55); --panel-solid: #F6F4FD; --panel-line: rgba(60,50,160,.12);
+  --hover: rgba(107,92,240,.08); --track: rgba(60,50,160,.1); --focus: #6B5CF0; --leader: rgba(90,76,220,.6);
+  --panel-shadow: 0 30px 70px rgba(60,50,140,.16), inset 0 1px 0 rgba(255,255,255,.7);
+}
+.stars { position: fixed; inset: -40px; pointer-events: none; transition: transform 900ms cubic-bezier(.2,0,0,1); }
+.app .sw, .c-app .sw { box-shadow: 0 0 14px 2px var(--c); }
+.brand { font-size: 24px; }
+</style>
+</head>
+<body>
+<canvas class="stars" id="stars1"></canvas><canvas class="stars" id="stars2"></canvas>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }</script>
+<script type="module">
+import { start, theme } from './ui.js';
+const dark = theme === 'dark';
+// 星空（2 層。マウスにわずかに追従して奥行きを出す）
+for (const [id, n, s] of [['stars1', 260, 1.1], ['stars2', 90, 1.9]]) {
+  const c = document.getElementById(id); c.width = innerWidth + 80; c.height = innerHeight + 80;
+  const g = c.getContext('2d'); let seed = id.length * 977;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) { g.globalAlpha = 0.25 + rnd() * 0.7; g.fillStyle = dark ? (rnd() > .8 ? '#C9C2FF' : '#FFFFFF') : '#7A70D8'; g.beginPath(); g.arc(rnd() * c.width, rnd() * c.height, rnd() * s, 0, 7); g.fill(); }
+}
+addEventListener('pointermove', e => {
+  const dx = e.clientX / innerWidth - .5, dy = e.clientY / innerHeight - .5;
+  document.getElementById('stars1').style.transform = `translate(${dx * -10}px, ${dy * -10}px)`;
+  document.getElementById('stars2').style.transform = `translate(${dx * -24}px, ${dy * -24}px)`;
+});
+start(() => ({
+  landStyle: 'texture', lit: { ambient: dark ? 0.9 : 1.6, key: dark ? 1.6 : 1.1 }, autoRotate: false,
+  view: { lat: 22, lon: 160, dist: 4.9 }, viewOffsetX: 0.12,
+  arcHeight: 0.46, arcWidth: [0.0018, 0.006], glowScale: 4, glowOpacity: dark ? 0.14 : 0.1, arcOpacity: 0.85,
+  packetSize: 0.05, additive: dark,
+  atmosphere: { color: dark ? '#8E9BFF' : '#8A7CFF', power: 2.2, intensity: dark ? 0.75 : 0.55, additive: dark },
+  paintTexture(ctx, W, H, path, land, grat) {
+    const sea = ctx.createLinearGradient(0, 0, 0, H);
+    if (dark) { sea.addColorStop(0, '#191A4C'); sea.addColorStop(.5, '#121238'); sea.addColorStop(1, '#191A4C'); }
+    else { sea.addColorStop(0, '#E4E0F8'); sea.addColorStop(.5, '#F4F2FD'); sea.addColorStop(1, '#E4E0F8'); }
+    ctx.fillStyle = sea; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.filter = 'blur(18px)'; ctx.beginPath(); path(land); ctx.fillStyle = dark ? 'rgba(124,140,255,.25)' : 'rgba(138,124,255,.18)'; ctx.fill(); ctx.restore();
+    ctx.beginPath(); path(land); ctx.fillStyle = dark ? '#2F3170' : '#CDC6EE'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = dark ? 'rgba(170,176,255,.55)' : 'rgba(110,96,220,.5)'; ctx.stroke();
+    ctx.beginPath(); path(grat); ctx.lineWidth = 1.2; ctx.strokeStyle = dark ? 'rgba(170,176,255,.08)' : 'rgba(90,76,200,.08)'; ctx.stroke();
+  },
+  colors: dark ? {
+    origin: '#FFFFFF',
+    apps: { chrome: '#A99BFF', steam: '#FFD36B', discord: '#FF8AC8', onedrive: '#9BEA8A', spotify: '#6FD8FF', system: '#FFA066' },
+  } : {
+    origin: '#2A2370',
+    apps: { chrome: '#6B5CF0', steam: '#C98A00', discord: '#D63E8F', onedrive: '#3E9A2C', spotify: '#1E93C8', system: '#E06A1E' },
+  },
+}));
+</script>
+</body>
+</html>
