@@ -105,4 +105,32 @@ public class MmdbGeoLookupTests
         Assert.Equal("日本", jp.Country);
         Assert.InRange(jp.Lat!.Value, 34, 37);
     }
+
+    [SkippableFact]
+    public void 実際のファイルを_Unload_してから同じ名前で置き換えて読み直せる()
+    {
+        var src = Environment.GetEnvironmentVariable("PACKET_ORBIT_TEST_GEO_DIR");
+        Skip.If(string.IsNullOrEmpty(src), "PACKET_ORBIT_TEST_GEO_DIR が無いので飛ばす");
+        var file = MmdbGeoLookup.PickNewest(Directory.EnumerateFiles(src).Select(Path.GetFileName).OfType<string>());
+        Skip.If(file is null, "mmdb が無いので飛ばす");
+        var dir = Path.Combine(Path.GetTempPath(), "po-mmdb-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var target = Path.Combine(dir, file);
+            File.Copy(Path.Combine(src, file), target);
+            File.Copy(target, target + ".part");
+            using var lookup = new MmdbGeoLookup(dir);
+            lookup.Reload();
+            Assert.True(lookup.IsReady);
+            lookup.Unload();
+            File.Move(target + ".part", target, overwrite: true);
+            lookup.Reload();
+            Assert.True(lookup.Lookup(IPAddress.Parse("1.1.1.1")).Country.Length > 0);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
 }

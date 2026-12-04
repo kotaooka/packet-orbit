@@ -188,11 +188,14 @@ export class Globe {
       if (f.kind === 'public' && (f.lat == null || f.lon == null)) continue;
       seen.add(f.id);
       const norm = Math.sqrt((f.down + f.up) / max);
-      const level = Math.max(0, Math.min(WIDTH_LEVELS - 1, Math.round(norm * (WIDTH_LEVELS - 1))));
+      let level = Math.max(0, Math.min(WIDTH_LEVELS - 1, Math.round(norm * (WIDTH_LEVELS - 1))));
       let arc = this.arcs.get(f.id);
-      if (arc && (arc.level !== level || arc.local !== local)) { this.disposeArc(arc); arc = null; }
+      let prevShown = 0;
+      if (arc && arc.local === local && arc.level !== level && Math.abs(norm * (WIDTH_LEVELS - 1) - arc.level) < 0.75) level = arc.level;
+      if (arc && (arc.level !== level || arc.local !== local)) { prevShown = arc.shown; this.disposeArc(arc); arc = null; }
       if (!arc) {
         arc = local ? this.buildLocal(f, localIndex, level, t) : this.buildArc(f, level, t);
+        arc.shown = prevShown;
         this.arcs.set(f.id, arc);
       }
       if (local) localIndex++;

@@ -96,6 +96,18 @@ public sealed partial class MmdbGeoLookup : IGeoLookup, IDisposable
         return new GeoInfo(code, countryName, region, city, lat, lon);
     }
 
+    public void Unload()
+    {
+        Reader? old;
+        lock (_lock)
+        {
+            old = _reader;
+            _reader = null;
+            CurrentFile = null;
+        }
+        old?.Dispose();
+    }
+
     public void Dispose()
     {
         lock (_lock)

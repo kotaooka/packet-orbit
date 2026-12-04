@@ -43,7 +43,7 @@ dotnet run --project src/PacketOrbit -- --demo
 node scripts/build-site.mjs
 ```
 
-- `dotnet build` は `dist/web/index.html` が無いときだけ `build-web.mjs` を自動で動かす。`web/` を直したら `node scripts/build-web.mjs` を手で実行する
+- `dotnet build` は `web/`・`scripts/build-web.mjs`・`VERSION`・`package-lock.json` が `dist/web/index.html` より新しいとき `build-web.mjs` を自動で動かす
 - 画面だけを見るときは `dist/web` を `python -m http.server` などで配信し、`?demo=live` を付けて開く（ES モジュールは file:// では動かない）
 - `--demo` は管理者でなくても動き、ETW の代わりに `DemoTraffic` を流す。設定は `settings-demo.json` に分けて保存する
 - `--devtools` を付けると WebView2 の開発者ツールが開ける
@@ -67,6 +67,8 @@ WebView2 の `postMessage` で JSON を送り合う。型は `src/PacketOrbit.Co
 - 終了時にセッションを止める。異常終了で残ったセッションは、次の起動で同じ名前のセッションを作り直すときに止まる
 
 ## リリース
+
+- 発行物は単一ファイルの `packet-orbit.exe` に、`wwwroot/`（画面）と TraceEvent の DLL・`amd64/`（ETW のネイティブ部品）を添えた形。TraceEvent はネイティブ部品を自分の DLL の隣から読むため、単一ファイルに入れない（`PacketOrbit.csproj` の `KeepTraceEventOnDisk`）
 
 - `VERSION` を上げた PR を main にマージすると、`.github/workflows/release.yml` がテスト・`build-web.mjs`・`dotnet publish`（win-x64、自己完結、単一ファイル）を行い、`packet-orbit-vX.Y.Z-win-x64.zip` を Release に付ける
 - `site/`・`web/`・`VERSION` を変えて main にマージすると、`.github/workflows/pages.yml` が紹介サイトを公開する

@@ -95,4 +95,43 @@ public class GeoServiceTests : IDisposable
         var g = new GeoService(new GeoDbUpdater(new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.NotFound))), _dir, _time), s, _ => { }, _time, () => ready, () => { });
         Assert.Equal(expected, g.ShouldAutoUpdate);
     }
+
+    [Fact]
+    public async Task Open_database_is_released_before_the_file_is_replaced_then_reloaded()
+    {
+        var s = new AppSettings();
+        var h = new Handler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(FakeDbGz()) });
+        var order = new List<string>();
+        var final = Path.Combine(_dir, MmdbGeoLookup.FileNameFor(2026, 12));
+        var g = new GeoService(new GeoDbUpdater(new HttpClient(h), _dir, _time), s, _ => { }, _time, () => true,
+            () => order.Add("reload"), () => order.Add(File.Exists(final) ? "release-after-move" : "release"));
+        await g.DownloadAsync(CancellationToken.None);
+        Assert.Equal(["release", "reload"], order);
+    }
+
+    [Fact]
+    public async Task Stalled_download_ends_with_timeout_message()
+    {
+        var s = new AppSettings();
+        var h = new Handler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StallStream()) });
+        var g = new GeoService(new GeoDbUpdater(new HttpClient(h), _dir, _time), s, _ => { }, _time, () => false, () => { }, null, TimeSpan.FromMilliseconds(200));
+        await g.DownloadAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("error", g.Status.Status);
+        Assert.Contains("時間内", g.Status.Message);
+    }
+
+    private sealed class StallStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) { await Task.Delay(Timeout.Infinite, ct); return 0; }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 }

@@ -57,13 +57,14 @@ public partial class MainWindow : Window
             _geo = _mmdb;
         }
         _builder = new SnapshotBuilder(_geo, _dns);
-        _geoService = new GeoService(new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System), _settings, Save, TimeProvider.System, () => _geo.IsReady, () => _mmdb?.Reload());
+        _geoService = new GeoService(new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System), _settings, Save, TimeProvider.System, () => _geo.IsReady, () => _mmdb?.Reload(), () => _mmdb?.Unload());
         _geoService.Changed += () => Dispatcher.BeginInvoke(() => _controller!.SendState());
         _controller = new HostController(_settings, _version, () => _geoService.Status, StartGeoDownload, OpenExternal, Post, Save);
-        _controller.ThemeChanged += t => Dispatcher.BeginInvoke(() => SetDarkTitleBar(t != "light"));
+        _controller.ThemeChanged += _ => Dispatcher.BeginInvoke(ApplyTitleBar);
         _controller.Ready += () => { if (_fatal is not null) Post(Messages.ToJson(new FatalMessage(_fatal))); };
 
-        SourceInitialized += (_, _) => SetDarkTitleBar(_settings.Theme != "light");
+        SourceInitialized += (_, _) => ApplyTitleBar();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         Loaded += async (_, _) => await InitAsync();
         Closing += (_, _) => Shutdown();
         _timer.Tick += (_, _) => Tick();
@@ -155,13 +156,15 @@ public partial class MainWindow : Window
     private static void OpenExternal(string url)
     {
         if (!HostController.IsAllowedUrl(url)) return;
-        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"\"{url}\"") { UseShellExecute = false }); }
         catch (System.ComponentModel.Win32Exception) { }
     }
 
+    private readonly object _saveLock = new();
+
     private void Save(AppSettings s)
     {
-        try { _store.Save(s); }
+        try { lock (_saveLock) _store.Save(s); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
@@ -171,6 +174,16 @@ public partial class MainWindow : Window
         Web.Visibility = Visibility.Collapsed;
         Problem.Text = text;
         Problem.Visibility = Visibility.Visible;
+    }
+
+    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e) => Dispatcher.BeginInvoke(ApplyTitleBar);
+
+    private void ApplyTitleBar() => SetDarkTitleBar(_settings.Theme switch { "light" => false, "dark" => true, _ => !SystemUsesLightTheme() });
+
+    private static bool SystemUsesLightTheme()
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return key?.GetValue("AppsUseLightTheme") is int v && v != 0;
     }
 
     [DllImport("dwmapi.dll")]
@@ -205,6 +218,7 @@ public partial class MainWindow : Window
     private void Shutdown()
     {
         _timer.Stop();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         var b = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
         if (b.Width >= WindowPlacement.MinWidth && b.Height >= WindowPlacement.MinHeight)
         {

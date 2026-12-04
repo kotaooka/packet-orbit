@@ -4,7 +4,7 @@ using PacketOrbit.Core.Settings;
 
 namespace PacketOrbit.Core.App;
 
-public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Action<AppSettings> save, TimeProvider time, Func<bool> isReady, Action reload)
+public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Action<AppSettings> save, TimeProvider time, Func<bool> isReady, Action reload, Action? release = null, TimeSpan? timeout = null)
 {
     private readonly object _lock = new();
     private bool _downloading;
@@ -48,9 +48,12 @@ public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Actio
             lock (_lock) _progress = p;
             if (p - lastReport >= 0.02 || p >= 1) { lastReport = p; Changed?.Invoke(); }
         });
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout ?? TimeSpan.FromMinutes(15));
+        var released = false;
         try
         {
-            var path = await updater.DownloadAsync(progress, ct).ConfigureAwait(false);
+            var path = await updater.DownloadAsync(progress, limit.Token, () => { released = true; release?.Invoke(); }).ConfigureAwait(false);
             reload();
             settings.GeoUpdated = Today;
             settings.GeoDeclined = false;
@@ -63,6 +66,7 @@ public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Actio
         catch (Exception ex)
         {
             lock (_lock) _error = Describe(ex);
+            if (released) reload();
         }
         finally
         {
@@ -75,7 +79,7 @@ public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Actio
     {
         HttpRequestException h when h.StatusCode is { } code => $"配布元がエラーを返しました（{(int)code}）。時間をおいて試してください。",
         HttpRequestException => "インターネットにつながらないか、配布元が応答しません。",
-        TaskCanceledException => "時間内に取り込めませんでした。時間をおいて試してください。",
+        OperationCanceledException => "時間内に取り込めませんでした。時間をおいて試してください。",
         InvalidDataException d => d.Message,
         IOException or UnauthorizedAccessException => "位置データのファイルを保存できませんでした。空き容量を確かめてください。",
         _ => "原因の分からないエラーで取り込めませんでした。",

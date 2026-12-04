@@ -167,11 +167,14 @@ $('cityList').addEventListener('keydown', e => {
 $('cityList').addEventListener('click', e => {
   const b = e.target.closest('button[data-id]');
   if (!b) return;
+  state.originPending = true;
   source.send({ type: 'setOrigin', id: b.dataset.id });
   $('originDlg').close();
   maybeAskGeo();
 });
 $('originDlg').addEventListener('cancel', e => { if (!state.origin) e.preventDefault(); });
+$('originDlg').addEventListener('keydown', e => { if (e.key === 'Escape' && !state.origin) e.preventDefault(); });
+$('originDlg').addEventListener('close', () => { if (!state.origin && !state.originPending) setTimeout(openOrigin, 0); });
 $('originClose').addEventListener('click', () => $('originDlg').close());
 $('originBtn').addEventListener('click', openOrigin);
 $('setOrigin').addEventListener('click', () => { $('settings').close(); openOrigin(); });

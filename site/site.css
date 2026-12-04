@@ -51,8 +51,7 @@ main a, main button, main .panel, main video, .foot a, .sheet { pointer-events: 
 .hero-copy { max-width: 560px; }
 .eyebrow { color: var(--ink-2); font-size: 13px; letter-spacing: .04em; }
 .hero h1 { margin-top: 14px; font-size: clamp(34px, 5.2vw, 64px); line-height: 1.22; font-weight: 700; letter-spacing: -.01em; }
-.hero h1 em { font-style: normal; background: linear-gradient(90deg, #C9C2FF, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-[data-theme=light] .hero h1 em { background: linear-gradient(90deg, #6B5CF0, #B07A00); -webkit-background-clip: text; background-clip: text; }
+.hero h1 em { font-style: normal; color: var(--gold); }
 .lead { margin-top: 18px; color: var(--ink-2); font-size: 16px; max-width: 34em; }
 .cta { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 12px; }
 .btn { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid var(--panel-line); background: var(--panel); color: var(--ink); text-decoration: none; font-weight: 500; backdrop-filter: blur(12px); transition: transform 160ms var(--ease), border-color 120ms; }

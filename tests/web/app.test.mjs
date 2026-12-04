@@ -130,3 +130,30 @@ test('最小の窓（960×600）で凡例とカードが重ならない', async 
   assert.ok(l.y + l.height <= 600 && c.y + c.height <= 600);
   await page.close();
 });
+
+test('初回の都市選びは Esc を 2 回押しても閉じない', async () => {
+  const { page } = await open('first-run');
+  await page.locator('#originDlg[open]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#originDlg').evaluate(d => d.open), true);
+  await page.close();
+});
+
+test('通信量が変わって弧の太さが変わっても、弧は消えずに表示されたまま', async () => {
+  const { page } = await open('static');
+  await page.waitForTimeout(800);
+  const shown = await page.evaluate(() => {
+    const g = window.__po.globe;
+    const flows = [...g.arcs.values()].map(a => a.flow);
+    const target = flows.find(f => f.app === 'spotify');
+    const before = g.arcs.get(target.id).level;
+    g.update(flows.map(f => (f.id === target.id ? { ...f, down: f.down * 20 } : f)));
+    const arc = g.arcs.get(target.id);
+    return { before, after: arc.level, shown: arc.shown };
+  });
+  assert.notEqual(shown.after, shown.before);
+  assert.ok(shown.shown > 0.5, JSON.stringify(shown));
+  await page.close();
+});

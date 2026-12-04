@@ -9,6 +9,8 @@ public partial class App : Application
 {
     public static bool Demo { get; private set; }
 
+    private Mutex? _single;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -28,7 +30,23 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        if (!Demo)
+        {
+            _single = new Mutex(true, @"Local\packet-orbit-capture", out var first);
+            if (!first)
+            {
+                MessageBox.Show("packet-orbit はすでに起動しています。開いている画面を使ってください。", "packet-orbit", MessageBoxButton.OK, MessageBoxImage.Information);
+                Shutdown();
+                return;
+            }
+        }
         new MainWindow().Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _single?.Dispose();
+        base.OnExit(e);
     }
 
     public static bool IsAdministrator()

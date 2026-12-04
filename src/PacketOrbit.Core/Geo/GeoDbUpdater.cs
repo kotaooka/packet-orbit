@@ -12,7 +12,7 @@ public sealed class GeoDbUpdater(HttpClient http, string dir, TimeProvider time)
 
     public static bool NeedsUpdate(DateOnly? last, DateOnly today) => last is null || today.DayNumber - last.Value.DayNumber >= 30;
 
-    public async Task<string> DownloadAsync(IProgress<double>? progress, CancellationToken ct)
+    public async Task<string> DownloadAsync(IProgress<double>? progress, CancellationToken ct, Action? beforeReplace = null)
     {
         Directory.CreateDirectory(dir);
         var today = time.GetUtcNow().UtcDateTime;
@@ -46,6 +46,7 @@ public sealed class GeoDbUpdater(HttpClient http, string dir, TimeProvider time)
                 await using (var dst = File.Create(part)) await gz.CopyToAsync(dst, ct);
             }
             if (!HasMetadata(part)) throw new InvalidDataException("取得したファイルが位置データの形式ではありません");
+            beforeReplace?.Invoke();
             File.Move(part, final, overwrite: true);
             progress?.Report(1.0);
             return final;

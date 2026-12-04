@@ -9,6 +9,8 @@ on:
       - "VERSION"
       - "package.json"
       - "scripts/build-site.mjs"
+      - "scripts/build-web.mjs"
+      - "package-lock.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
