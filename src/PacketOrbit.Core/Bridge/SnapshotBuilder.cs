@@ -4,7 +4,7 @@ using PacketOrbit.Core.Settings;
 
 namespace PacketOrbit.Core.Bridge;
 
-public sealed class SnapshotBuilder(IGeoLookup geo, DnsCache dns)
+public sealed class SnapshotBuilder(IGeoLookup geo, DnsCache dns, IAsnLookup? asn = null)
 {
     public const int MaxFlows = 120;
 
@@ -21,6 +21,7 @@ public sealed class SnapshotBuilder(IGeoLookup geo, DnsCache dns)
         var app = AppNames.Resolve(f.ProcessName);
         var exe = f.ProcessName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || f.ProcessName == "system" ? f.ProcessName : f.ProcessName + ".exe";
         string kind; GeoInfo g;
+        var a = f.Kind == IpKind.Public ? asn?.Lookup(f.Remote) : null;
         if (f.Kind == IpKind.Public)
         {
             g = geo.Lookup(f.Remote);
@@ -35,6 +36,7 @@ public sealed class SnapshotBuilder(IGeoLookup geo, DnsCache dns)
             f.Id, app.Id, app.Name, exe, f.Remote.ToString(), dns.Lookup(f.Remote),
             f.Ports, f.Protos.Select(p => p == Proto.Tcp ? "TCP" : "UDP").ToList(), kind,
             g.Country, g.City, g.Region, g.Lat, g.Lon,
-            Math.Round(f.DownPerSec), Math.Round(f.UpPerSec), Math.Round(f.IdleSeconds, 1));
+            Math.Round(f.DownPerSec), Math.Round(f.UpPerSec), Math.Round(f.IdleSeconds, 1),
+            g.CountryCode, a?.Number, a?.Org, f.TotalDown, f.TotalUp, f.FirstSeen, f.Pid);
     }
 }

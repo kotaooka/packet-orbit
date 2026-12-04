@@ -8,7 +8,9 @@ public sealed record FlowDto(
     string Id, string App, string AppName, string Exe, string Ip, string? Host,
     IReadOnlyList<int> Ports, IReadOnlyList<string> Protos, string Kind,
     string Country, string? City, string? Region, double? Lat, double? Lon,
-    double Down, double Up, double Idle);
+    double Down, double Up, double Idle,
+    string? Cc = null, long? Asn = null, string? AsOrg = null,
+    long TotalDown = 0, long TotalUp = 0, DateTimeOffset FirstSeen = default, int Pid = 0);
 
 public sealed record OriginDto(string Id, string Name, double Lat, double Lon);
 

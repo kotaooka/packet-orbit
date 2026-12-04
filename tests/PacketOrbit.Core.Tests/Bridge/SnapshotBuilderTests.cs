@@ -21,6 +21,12 @@ public class SnapshotBuilderTests
     private static FlowSnapshot Flow(string process, string ip, IpKind kind, double down, double up, double idle = 0, Proto proto = Proto.Tcp) =>
         new($"{process}|{ip}", process, IPAddress.Parse(ip), kind, [443], [proto], down, up, idle);
 
+    private sealed class FakeAsn : IAsnLookup
+    {
+        public bool IsReady => true;
+        public AsnInfo? Lookup(IPAddress ip) => ip.ToString() == "8.8.8.8" ? new AsnInfo(15169, "Google LLC") : null;
+    }
+
     private static (SnapshotBuilder Builder, DnsCache Dns) Make()
     {
         var geo = new FakeGeo(new()
@@ -29,7 +35,7 @@ public class SnapshotBuilderTests
             ["1.2.3.4"] = new GeoInfo("JP", "日本", "Tokyo", null, null, null),
         });
         var dns = new DnsCache(new FakeTimeProvider(T0));
-        return (new SnapshotBuilder(geo, dns), dns);
+        return (new SnapshotBuilder(geo, dns, new FakeAsn()), dns);
     }
 
     [Fact]
@@ -95,9 +101,34 @@ public class SnapshotBuilderTests
         Assert.Equal("osaka", (string?)o["origin"]!["id"]);
         Assert.Equal(1, (int)o["totals"]!["count"]!);
         var f = o["flows"]![0]!.AsObject();
-        foreach (var key in new[] { "id", "app", "appName", "exe", "ip", "host", "ports", "protos", "kind", "country", "city", "region", "lat", "lon", "down", "up", "idle" })
+        foreach (var key in new[] { "id", "app", "appName", "exe", "ip", "host", "ports", "protos", "kind", "country", "city", "region", "lat", "lon", "down", "up", "idle", "cc", "asn", "asOrg", "totalDown", "totalUp", "firstSeen", "pid" })
             Assert.True(f.ContainsKey(key), key);
         Assert.Equal("Windows のサービス", (string?)f["appName"]);
         Assert.Equal(3, (double)f["idle"]!);
+    }
+
+    [Fact]
+    public void 通算と最初に見えた時刻とプロセスIDと国コードと運営元を持つ()
+    {
+        var (b, _) = Make();
+        var snap = Flow("chrome.exe", "8.8.8.8", IpKind.Public, 10, 5) with { TotalDown = 123456, TotalUp = 789, FirstSeen = T0.AddMinutes(-3), Pid = 4242 };
+        var f = Assert.Single(b.Build([snap], null, T0).Flows);
+        Assert.Equal(123456, f.TotalDown);
+        Assert.Equal(789, f.TotalUp);
+        Assert.Equal(T0.AddMinutes(-3), f.FirstSeen);
+        Assert.Equal(4242, f.Pid);
+        Assert.Equal("US", f.Cc);
+        Assert.Equal(15169, f.Asn);
+        Assert.Equal("Google LLC", f.AsOrg);
+    }
+
+    [Fact]
+    public void 運営元が引けないか同じネットワークの相手なら運営元は空()
+    {
+        var (b, _) = Make();
+        var flows = b.Build([Flow("chrome.exe", "1.2.3.4", IpKind.Public, 10, 5), Flow("chrome.exe", "192.168.1.2", IpKind.Private, 1, 1)], null, T0).Flows;
+        Assert.All(flows, f => { Assert.Null(f.Asn); Assert.Null(f.AsOrg); });
+        var noAsn = new SnapshotBuilder(new FakeGeo([]), new DnsCache(new FakeTimeProvider(T0)));
+        Assert.Null(Assert.Single(noAsn.Build([Flow("chrome.exe", "8.8.8.8", IpKind.Public, 1, 1)], null, T0).Flows).Asn);
     }
 }
