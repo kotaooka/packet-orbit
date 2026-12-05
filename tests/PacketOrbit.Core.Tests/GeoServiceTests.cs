@@ -190,4 +190,15 @@ public class GeoServiceTests : IDisposable
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
+
+    [Fact]
+    public async Task 取り込めない理由は表示するときの言語で出す()
+    {
+        var lang = "en";
+        var g = new GeoService(new GeoDbUpdater(new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError))), _dir, _time), new AppSettings(), _ => { }, _time, () => false, () => { }, lang: () => lang);
+        await g.DownloadAsync(CancellationToken.None);
+        Assert.Equal("The download server returned an error (500). Try again later.", g.Status.Message);
+        lang = "ja";
+        Assert.Contains("配布元", g.Status.Message);
+    }
 }

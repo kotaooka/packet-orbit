@@ -14,6 +14,8 @@ using PacketOrbit.Core.Geo;
 using PacketOrbit.Core.History;
 using PacketOrbit.Core.Net;
 using PacketOrbit.Core.Settings;
+using PacketOrbit.Core.Text;
+using PacketOrbit.Core.Update;
 using PacketOrbit.Core.Win;
 
 namespace PacketOrbit;
@@ -75,9 +77,9 @@ public partial class MainWindow : Window
         _recorder = new HistoryRecorder(_history, () => _settings.HistoryDays);
         _builder = new SnapshotBuilder(_geo, _dns, _asn);
         _geoService = new GeoService(new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System), _settings, Save, TimeProvider.System, () => _geo.IsReady, () => _mmdb?.Reload(), () => _mmdb?.Unload(),
-            asn: new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System, GeoDbKind.Asn), asnReload: () => _asnDb?.Reload(), asnRelease: () => _asnDb?.Unload(), asnReady: () => _asn.IsReady);
+            asn: new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System, GeoDbKind.Asn), asnReload: () => _asnDb?.Reload(), asnRelease: () => _asnDb?.Unload(), asnReady: () => _asn.IsReady, lang: () => UiLang);
         _geoService.Changed += () => Dispatcher.BeginInvoke(() => _controller!.SendState());
-        _clouds = new CloudService(new CloudFetcher(_http, AppPaths.Clouds, TimeProvider.System), () => App.Demo ? "bundled" : _settings.Clouds, Post);
+        _clouds = new CloudService(new CloudFetcher(_http, AppPaths.Clouds, TimeProvider.System), () => App.Demo ? "bundled" : _settings.Clouds, Post, () => UiLang);
         _clouds.Changed += () => Dispatcher.BeginInvoke(() => _controller!.SendState());
         var services = new HostServices
         {
@@ -89,6 +91,7 @@ public partial class MainWindow : Window
             CapturePng = () => Dispatcher.Invoke(CapturePngAsync),
             PickHistoryFile = () => Dispatcher.Invoke(PickHistoryFile),
             History = _history,
+            CheckUpdate = ct => new UpdateChecker(_http).CheckAsync(_version, ct),
         };
         _controller = new HostController(_settings, _version, () => _geoService.Status, StartGeoDownload, OpenExternal, Post, Save, services);
         _controller.HistoryChanged += PurgeHistory;
@@ -103,6 +106,8 @@ public partial class MainWindow : Window
         _timer.Tick += (_, _) => Tick();
         _purgeTimer.Tick += (_, _) => { PurgeHistory(); RefreshClouds(); };
     }
+
+    private string UiLang => _controller?.Language ?? Lang.Current(_settings.Language);
 
     private void RefreshClouds() =>
         _clouds.RefreshAsync().ContinueWith(t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
@@ -135,7 +140,7 @@ public partial class MainWindow : Window
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
             FileName = name,
-            Filter = kind switch { "csv" => "CSV（*.csv）|*.csv", "png" => "PNG 画像（*.png）|*.png", _ => "packet-orbit の記録（*.json）|*.json" },
+            Filter = Texts.Get(UiLang, kind switch { "csv" => "filter.csv", "png" => "filter.png", _ => "filter.json" }),
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             AddExtension = true,
             OverwritePrompt = true,
@@ -147,7 +152,7 @@ public partial class MainWindow : Window
 
     private string? PickHistoryFile()
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "packet-orbit の記録（*.json）|*.json", CheckFileExists = true };
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = Texts.Get(UiLang, "filter.json"), CheckFileExists = true };
         return dlg.ShowDialog(this) == true ? dlg.FileName : null;
     }
 
@@ -168,12 +173,12 @@ public partial class MainWindow : Window
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            ShowProblem("画面の表示に使う Microsoft Edge WebView2 ランタイムが見つかりません。\nMicrosoft のサイトから「WebView2 ランタイム」を入れてから、もう一度起動してください。");
+            ShowProblem(Texts.Get(UiLang, "webview.missing"));
             return;
         }
         catch (Exception ex)
         {
-            ShowProblem($"画面を準備できませんでした。\n{ex.Message}");
+            ShowProblem(Texts.Format(UiLang, "webview.failed", ex.Message));
             return;
         }
 
@@ -222,7 +227,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            _fatal = $"Windows から通信の情報を受け取れませんでした。管理者として起動しているか確かめてください。\n（{ex.Message}）";
+            _fatal = Texts.Format(UiLang, "capture.failed", ex.Message);
         }
     }
 

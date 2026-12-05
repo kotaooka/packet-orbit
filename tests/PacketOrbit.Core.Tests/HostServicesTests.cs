@@ -53,6 +53,7 @@ public sealed class HostServicesTests : IDisposable
                 PickHistoryFile = () => Pick,
                 History = History,
                 CloudNote = () => "雲の説明",
+                UiCulture = new System.Globalization.CultureInfo("ja-JP"),
                 MaxExportRows = maxExportRows,
             };
             Controller = new HostController(Settings, "1.1.0", () => new GeoStatusDto("ready", null, null, null), () => { }, _ => { }, s => Sent.Add(s), _ => Saves++, services);

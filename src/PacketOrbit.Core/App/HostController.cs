@@ -5,6 +5,8 @@ using PacketOrbit.Core.Bridge;
 using PacketOrbit.Core.Export;
 using PacketOrbit.Core.History;
 using PacketOrbit.Core.Settings;
+using PacketOrbit.Core.Text;
+using PacketOrbit.Core.Update;
 using PacketOrbit.Core.Win;
 
 namespace PacketOrbit.Core.App;
@@ -13,12 +15,21 @@ public sealed class HostController(
     AppSettings settings, string version, Func<GeoStatusDto> geo, Action startDownload,
     Action<string> openUrl, Action<string> send, Action<AppSettings> save, HostServices? services = null)
 {
-    private static readonly IReadOnlyList<CityDto> CityList = Cities.All.Select(c => new CityDto(c.Id, c.Name, c.Country, c.Region, c.Lat, c.Lon)).ToList();
+    private static readonly IReadOnlyList<CityDto> CityList = Cities.All.Select(c => new CityDto(c.Id, c.Name, c.Country, c.Region, c.Lat, c.Lon, c.NameEn, c.CountryEn, c.RegionEn)).ToList();
     private readonly HostServices _s = services ?? new HostServices();
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _work = new(1, 1);
     private HistoryStore? _imported;
     private string? _importedName;
+    private bool _autoChecked;
+    private bool _checking;
+    private UpdateResult? _update;
+
+    public string Language => Lang.Resolve(settings.Language, _s.UiCulture);
+
+    public Task UpdateCheck { get; private set; } = Task.CompletedTask;
+
+    public event Action<string>? LanguageChanged;
 
     public City? Origin => Cities.Find(settings.OriginId);
 
@@ -47,7 +58,7 @@ public sealed class HostController(
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException or OutOfMemoryException or Microsoft.Data.Sqlite.SqliteException)
         {
-            Notice("処理できませんでした：" + ex.Message);
+            Notice(Texts.Format(Language, "notice.failed", ex.Message));
         }
     }
 
@@ -56,8 +67,43 @@ public sealed class HostController(
         switch (Str(msg, "type"))
         {
             case "ready":
+                if (!_autoChecked && settings.CheckUpdates && _s.CheckUpdate is not null)
+                {
+                    _autoChecked = true;
+                    UpdateCheck = RunUpdateCheck(manual: false);
+                }
                 SendState();
                 Ready?.Invoke();
+                break;
+            case "setLanguage":
+                if (Str(msg, "language") is { } language && AppSettings.Languages.Contains(language) && language != settings.Language)
+                {
+                    settings.Language = language;
+                    save(settings);
+                    LanguageChanged?.Invoke(Language);
+                    SendState();
+                }
+                break;
+            case "setCheckUpdates":
+                if (msg.TryGetProperty("on", out var on) && on.ValueKind is JsonValueKind.True or JsonValueKind.False && on.GetBoolean() != settings.CheckUpdates)
+                {
+                    settings.CheckUpdates = on.GetBoolean();
+                    save(settings);
+                    SendState();
+                }
+                break;
+            case "skipUpdate":
+                if (Str(msg, "version") is { } skip && System.Version.TryParse(skip, out _))
+                {
+                    settings.SkippedVersion = skip;
+                    save(settings);
+                    SendState();
+                }
+                break;
+            case "checkUpdate":
+                if (_s.CheckUpdate is null) { SendState(); break; }
+                if (_checking) break;
+                UpdateCheck = RunUpdateCheck(manual: true);
                 break;
             case "setOrigin":
                 if (Cities.Find(Str(msg, "id")) is { } city)
@@ -150,7 +196,43 @@ public sealed class HostController(
     }
 
     public void SendState() =>
-        send(Messages.ToJson(new StateMessage(version, settings.Theme, settings.OriginId, Origin is null, geo(), CityList, settings.View, HistoryState(), settings.AppSort, settings.Earth, settings.Clouds, _s.CloudNote())));
+        send(Messages.ToJson(new StateMessage(version, settings.Theme, settings.OriginId, Origin is null, geo(), CityList, settings.View, HistoryState(), settings.AppSort, settings.Earth, settings.Clouds, _s.CloudNote(),
+            settings.Language, Language, settings.CheckUpdates, settings.SkippedVersion, UpdateState())));
+
+    private UpdateDto? UpdateState()
+    {
+        lock (_lock)
+        {
+            if (_checking) return new UpdateDto("checking", null, null, null);
+            if (_update is not { } u) return null;
+            var reason = u.Error switch
+            {
+                null => null,
+                "http" => Texts.Format(Language, "update.http", u.Code),
+                "offline" or "timeout" or "invalid" => Texts.Get(Language, "update." + u.Error),
+                _ => u.Error,
+            };
+            return new UpdateDto(u.Status, u.Version, u.Url, reason);
+        }
+    }
+
+    private async Task RunUpdateCheck(bool manual)
+    {
+        if (manual)
+        {
+            lock (_lock) _checking = true;
+            SendState();
+        }
+        UpdateResult r;
+        try { r = await _s.CheckUpdate!(CancellationToken.None).ConfigureAwait(false); }
+        catch (Exception) { r = new UpdateResult("error", Error: "offline"); }
+        lock (_lock)
+        {
+            _checking = false;
+            if (manual || r.Status == "available") _update = r;
+        }
+        SendState();
+    }
 
     private HistoryStateDto HistoryState()
     {
@@ -187,10 +269,10 @@ public sealed class HostController(
     {
         if (_s.SaveFile is null) return;
         byte[]? bytes;
-        if (format == "csv") bytes = CsvExport.ToFileBytes(CsvExport.Snapshot(_s.CurrentFlows(), _s.Now(), _s.Zone));
+        if (format == "csv") bytes = CsvExport.ToFileBytes(CsvExport.Snapshot(_s.CurrentFlows(), _s.Now(), _s.Zone, Language));
         else if (format == "png") bytes = _s.CapturePng is null ? null : await _s.CapturePng().ConfigureAwait(false);
         else return;
-        if (bytes is null) { Notice("画面を書き出せませんでした。"); return; }
+        if (bytes is null) { Notice(Texts.Get(Language, "notice.pngFailed")); return; }
         Saved(_s.SaveFile($"packet-orbit-{Stamp("yyyyMMdd-HHmmss")}.{format}", format, bytes));
     }
 
@@ -247,11 +329,11 @@ public sealed class HostController(
                 if (store is null || _s.SaveFile is null || Ms(msg, "from") is not { } ef || Ms(msg, "to") is not { } et) return;
                 var format = Str(msg, "format");
                 if (format is not ("json" or "csv")) return;
-                if (store.Count(ef, et) > _s.MaxExportRows) { Notice("書き出す記録が多すぎます。期間を短くして書き出してください。"); return; }
+                if (store.Count(ef, et) > _s.MaxExportRows) { Notice(Texts.Get(Language, "notice.tooMany")); return; }
                 var rows = store.Range(ef, et);
                 var bytes = format == "json"
                     ? Encoding.UTF8.GetBytes(HistoryFile.ToJson(rows, _s.Now()))
-                    : CsvExport.ToFileBytes(HistoryFile.ToCsv(rows, _s.Zone));
+                    : CsvExport.ToFileBytes(HistoryFile.ToCsv(rows, _s.Zone, Language));
                 Saved(_s.SaveFile($"packet-orbit-history-{Stamp("yyyyMMdd-HHmm")}.{format}", format, bytes));
                 break;
             case "import":
@@ -274,7 +356,7 @@ public sealed class HostController(
         try
         {
             var info = new FileInfo(path);
-            if (info.Length > _s.MaxImportBytes) throw new InvalidDataException("ファイルが大きすぎて読み込めません。");
+            if (info.Length > _s.MaxImportBytes) throw new TextException("import.tooLarge");
             IReadOnlyList<HistoryRow> rows;
             using (var fs = info.OpenRead()) rows = HistoryFile.Read(fs);
             var store = HistoryStore.InMemory(rows);
@@ -288,9 +370,9 @@ public sealed class HostController(
             old?.Dispose();
             SendState();
         }
-        catch (InvalidDataException ex) { Notice(ex.Message); }
-        catch (IOException ex) { Notice("ファイルを読めませんでした：" + ex.Message); }
-        catch (UnauthorizedAccessException) { Notice("ファイルを読む権限がありません。"); }
+        catch (TextException ex) { Notice(ex.Localize(Language)); }
+        catch (IOException ex) { Notice(Texts.Format(Language, "import.readFailed", ex.Message)); }
+        catch (UnauthorizedAccessException) { Notice(Texts.Get(Language, "import.noPermission")); }
     }
 
     private void CloseImported()

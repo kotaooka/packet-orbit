@@ -1,3 +1,4 @@
+using PacketOrbit.Core.Text;
 using System.Globalization;
 using System.Net;
 using PacketOrbit.Core.Bridge;
@@ -5,12 +6,13 @@ using PacketOrbit.Core.Clouds;
 
 namespace PacketOrbit.Core.App;
 
-public sealed class CloudService(CloudFetcher fetcher, Func<string> mode, Action<string> post)
+public sealed class CloudService(CloudFetcher fetcher, Func<string> mode, Action<string> post, Func<string>? lang = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _last;
+    private Func<string, string>? _note;
 
-    public string? Note { get; private set; }
+    public string? Note => _note?.Invoke(lang?.Invoke() ?? "ja");
 
     public event Action? Changed;
 
@@ -22,7 +24,7 @@ public sealed class CloudService(CloudFetcher fetcher, Func<string> mode, Action
             CloudsMessage msg;
             if (mode() != "live")
             {
-                Note = null;
+                _note = null;
                 msg = new CloudsMessage(null, null);
             }
             else
@@ -31,18 +33,18 @@ public sealed class CloudService(CloudFetcher fetcher, Func<string> mode, Action
                 {
                     var img = await fetcher.EnsureAsync(ct).ConfigureAwait(false);
                     msg = await Load(img, ct).ConfigureAwait(false);
-                    Note = $"{Day(img.Date)}（UTC）の衛星画像を使っています。";
+                    _note = l => Texts.Format(l, "clouds.using", Texts.Date(l, img.Date));
                 }
                 catch (Exception e) when (!ct.IsCancellationRequested)
                 {
                     msg = new CloudsMessage(null, null);
-                    Note = $"昨日の雲を取得できなかったため、同梱の雲を使っています（{Reason(e)}）。";
+                    _note = l => Texts.Format(l, "clouds.bundledFallback", Reason(e, l));
                     if (fetcher.Latest() is { } old)
                     {
                         try
                         {
                             msg = await Load(old, ct).ConfigureAwait(false);
-                            Note = $"昨日の雲を取得できなかったため、{Day(old.Date)}（UTC）の衛星画像を使っています（{Reason(e)}）。";
+                            _note = l => Texts.Format(l, "clouds.oldFallback", Texts.Date(l, old.Date), Reason(e, l));
                         }
                         catch (IOException) { }
                         catch (UnauthorizedAccessException) { }
@@ -56,8 +58,6 @@ public sealed class CloudService(CloudFetcher fetcher, Func<string> mode, Action
         Changed?.Invoke();
     }
 
-    private static string Day(DateOnly d) => d.ToString("yyyy年M月d日", CultureInfo.InvariantCulture);
-
     private static async Task<CloudsMessage> Load(CloudImage img, CancellationToken ct)
     {
         var bytes = await File.ReadAllBytesAsync(img.Path, ct).ConfigureAwait(false);
@@ -69,14 +69,14 @@ public sealed class CloudService(CloudFetcher fetcher, Func<string> mode, Action
         if (_last is { } m) post(m);
     }
 
-    private static string Reason(Exception e) => e switch
+    private static string Reason(Exception e, string l) => e switch
     {
-        HttpRequestException { StatusCode: { } code } => $"サーバーの応答 {(int)code}",
-        HttpRequestException => "接続できません",
-        TaskCanceledException => "時間切れ",
-        InvalidDataException => e.Message,
-        IOException => "保存できません",
-        UnauthorizedAccessException => "保存できません",
+        HttpRequestException { StatusCode: { } code } => Texts.Format(l, "clouds.http", (int)code),
+        HttpRequestException => Texts.Get(l, "clouds.offline"),
+        TaskCanceledException => Texts.Get(l, "clouds.timeout"),
+        TextException t => t.Localize(l),
+        IOException => Texts.Get(l, "clouds.save"),
+        UnauthorizedAccessException => Texts.Get(l, "clouds.save"),
         _ => e.GetType().Name,
     };
 }

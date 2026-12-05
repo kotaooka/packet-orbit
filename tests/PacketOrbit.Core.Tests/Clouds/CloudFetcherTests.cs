@@ -1,3 +1,4 @@
+using PacketOrbit.Core.Text;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -88,7 +89,7 @@ public sealed class CloudFetcherTests : IDisposable
     {
         var body = kind == "xml" ? Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?><ServiceExceptionReport/>") : Jpeg(20_000);
         var fetcher = new CloudFetcher(new HttpClient(Ok(body)), _dir, _time);
-        await Assert.ThrowsAsync<InvalidDataException>(() => fetcher.EnsureAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<TextException>(() => fetcher.EnsureAsync(CancellationToken.None));
         Assert.Empty(Directory.GetFiles(_dir));
     }
 
@@ -170,5 +171,24 @@ public sealed class CloudFetcherTests : IDisposable
         Assert.Equal(JsonValueKind.Null, Assert.Single(Parse(posts)).GetProperty("src").ValueKind);
         Assert.Contains("同梱の雲", svc.Note);
         Assert.Contains("503", svc.Note);
+    }
+
+    [Fact]
+    public async Task 理由は表示するときの言語で出す()
+    {
+        var lang = "en";
+        var svc = new CloudService(new CloudFetcher(new HttpClient(new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))), _dir, _time), () => "live", _ => { }, () => lang);
+        await svc.RefreshAsync();
+        Assert.Equal("Could not get yesterday's clouds, so the bundled clouds are shown (server responded 503).", svc.Note);
+        lang = "ja";
+        Assert.Contains("同梱の雲", svc.Note);
+    }
+
+    [Fact]
+    public async Task 英語では日付も英語の書き方にする()
+    {
+        var svc = new CloudService(new CloudFetcher(new HttpClient(Ok(Jpeg())), _dir, _time), () => "live", _ => { }, () => "en");
+        await svc.RefreshAsync();
+        Assert.Equal("Using the satellite image from Dec 3, 2026 (UTC).", svc.Note);
     }
 }

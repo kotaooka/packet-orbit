@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace PacketOrbit.Core.Settings;
 
-public sealed record City(string Id, string Name, string Country, string? Region, double Lat, double Lon);
+public sealed record City(string Id, string Name, string Country, string? Region, double Lat, double Lon, string? NameEn = null, string? CountryEn = null, string? RegionEn = null);
 
 public static class Cities
 {

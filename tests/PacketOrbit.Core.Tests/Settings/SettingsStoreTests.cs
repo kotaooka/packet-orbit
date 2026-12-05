@@ -135,4 +135,24 @@ public sealed class SettingsStoreTests : IDisposable
         var s = new SettingsStore(PathOf).Load();
         Assert.Equal((7, "globe", "rate"), (s.HistoryDays, s.View, s.AppSort));
     }
+
+    [Fact]
+    public void 言語と更新の確認と知らせない版を保存して読み込める()
+    {
+        var store = new SettingsStore(PathOf);
+        store.Save(new AppSettings { Language = "en", CheckUpdates = false, SkippedVersion = "1.3.1" });
+        var s = store.Load();
+        Assert.Equal(("en", false, "1.3.1"), (s.Language, s.CheckUpdates, s.SkippedVersion));
+    }
+
+    [Theory]
+    [InlineData("""{"schemaVersion":2,"theme":"dark"}""")]
+    [InlineData("""{"language":"fr","checkUpdates":"no","skippedVersion":"latest"}""")]
+    [InlineData("""{"language":1,"checkUpdates":1,"skippedVersion":13}""")]
+    public void 言語と更新の確認が無いか決まった値以外なら自動と確かめるにする(string json)
+    {
+        File.WriteAllText(PathOf, json);
+        var s = new SettingsStore(PathOf).Load();
+        Assert.Equal(("auto", true, (string?)null), (s.Language, s.CheckUpdates, s.SkippedVersion));
+    }
 }

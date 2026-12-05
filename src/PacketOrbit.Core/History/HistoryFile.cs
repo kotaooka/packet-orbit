@@ -1,3 +1,4 @@
+using PacketOrbit.Core.Text;
 using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -12,7 +13,9 @@ public static class HistoryFile
     public const string Format = "packet-orbit-history";
     public const int Version = 1;
 
-    public static readonly string[] CsvHeader = ["時刻", "アプリ", "実行ファイル", "ホスト名", "IP アドレス", "国", "都市", "運営元", "方式", "ポート", "受信（B）", "送信（B）"];
+    private static readonly string[] CsvKeys = ["csv.time", "csv.app", "csv.exe", "csv.host", "csv.ip", "csv.country", "csv.city", "csv.org", "csv.proto", "csv.port", "csv.down", "csv.up"];
+
+    public static string[] CsvHeader(string lang = "ja") => CsvKeys.Select(k => Texts.Get(lang, k)).ToArray();
 
     public static string ToJson(IEnumerable<HistoryRow> rows, DateTimeOffset exportedAt)
     {
@@ -49,14 +52,14 @@ public static class HistoryFile
     {
         JsonDocument doc;
         try { doc = JsonDocument.Parse(stream); }
-        catch (JsonException) { throw new InvalidDataException("packet-orbit の記録ファイルではありません（JSON として読めません）。"); }
+        catch (JsonException) { throw new TextException("history.notJson"); }
         using (doc)
         {
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || Str(root, "format") != Format) throw new InvalidDataException("packet-orbit の記録ファイルではありません。");
-            if (!root.TryGetProperty("version", out var v) || !v.TryGetInt32(out var version) || version < 1) throw new InvalidDataException("記録ファイルの版が分かりません。");
-            if (version > Version) throw new InvalidDataException($"新しい版（{version}）の packet-orbit で書き出された記録です。packet-orbit を更新してから読み込んでください。");
-            if (!root.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array) throw new InvalidDataException("記録ファイルに中身がありません。");
+            if (root.ValueKind != JsonValueKind.Object || Str(root, "format") != Format) throw new TextException("history.notFile");
+            if (!root.TryGetProperty("version", out var v) || !v.TryGetInt32(out var version) || version < 1) throw new TextException("history.badVersion");
+            if (version > Version) throw new TextException("history.newer", version);
+            if (!root.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array) throw new TextException("history.empty");
             var list = new List<HistoryRow>();
             foreach (var r in rows.EnumerateArray())
             {
@@ -72,16 +75,17 @@ public static class HistoryFile
         }
     }
 
-    public static string ToCsv(IEnumerable<HistoryRow> rows, TimeZoneInfo zone)
+    public static string ToCsv(IEnumerable<HistoryRow> rows, TimeZoneInfo zone, string lang = "ja")
     {
         var sb = new StringBuilder();
-        CsvExport.Line(sb, CsvHeader);
+        var sep = Texts.Get(lang, "list.sep");
+        CsvExport.Line(sb, CsvHeader(lang));
         foreach (var r in rows)
         {
             CsvExport.Line(sb,
             [
-                CsvExport.Time(r.At, zone), r.AppName, r.Exe, r.Host, r.Ip, r.Country, r.City, CsvExport.Org(r.Asn, r.AsOrg),
-                r.Protos.Replace(",", "・"), r.Ports.Replace(",", "・"),
+                CsvExport.Time(r.At, zone), Names.App(r.App, r.AppName, lang), r.Exe, r.Host, r.Ip, Names.Country(r.Cc, r.Kind, r.Country, lang), r.City, CsvExport.Org(r.Asn, r.AsOrg),
+                r.Protos.Replace(",", sep), r.Ports.Replace(",", sep),
                 r.Down.ToString(CultureInfo.InvariantCulture), r.Up.ToString(CultureInfo.InvariantCulture),
             ]);
         }

@@ -1,3 +1,4 @@
+using PacketOrbit.Core.Text;
 using PacketOrbit.Core.Bridge;
 using PacketOrbit.Core.Geo;
 using PacketOrbit.Core.Settings;
@@ -5,12 +6,12 @@ using PacketOrbit.Core.Settings;
 namespace PacketOrbit.Core.App;
 
 public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Action<AppSettings> save, TimeProvider time, Func<bool> isReady, Action reload, Action? release = null, TimeSpan? timeout = null,
-    GeoDbUpdater? asn = null, Action? asnReload = null, Action? asnRelease = null, Func<bool>? asnReady = null)
+    GeoDbUpdater? asn = null, Action? asnReload = null, Action? asnRelease = null, Func<bool>? asnReady = null, Func<string>? lang = null)
 {
     private readonly object _lock = new();
     private bool _downloading;
     private double _progress;
-    private string? _error;
+    private Exception? _error;
 
     public event Action? Changed;
 
@@ -22,7 +23,7 @@ public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Actio
             {
                 var updated = settings.GeoUpdated?.ToString("yyyy-MM-dd");
                 if (_downloading) return new("downloading", updated, _progress, null);
-                if (_error is not null) return new("error", updated, null, _error);
+                if (_error is not null) return new("error", updated, null, Describe(_error, lang?.Invoke() ?? "ja"));
                 if (isReady()) return new("ready", updated, null, null);
                 return new(settings.GeoDeclined ? "declined" : "missing", null, null, null);
             }
@@ -77,7 +78,7 @@ public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Actio
         }
         catch (Exception ex)
         {
-            lock (_lock) _error = Describe(ex);
+            lock (_lock) _error = ex;
             if (released) reload();
         }
         finally
@@ -102,14 +103,14 @@ public sealed class GeoService(GeoDbUpdater updater, AppSettings settings, Actio
         }
     }
 
-    public static string Describe(Exception ex) => ex switch
+    public static string Describe(Exception ex, string lang = "ja") => ex switch
     {
-        HttpRequestException h when h.StatusCode is { } code => $"配布元がエラーを返しました（{(int)code}）。時間をおいて試してください。",
-        HttpRequestException => "インターネットにつながらないか、配布元が応答しません。",
-        OperationCanceledException => "時間内に取り込めませんでした。時間をおいて試してください。",
-        InvalidDataException d => d.Message,
-        IOException or UnauthorizedAccessException => "位置データのファイルを保存できませんでした。空き容量を確かめてください。",
-        _ => "原因の分からないエラーで取り込めませんでした。",
+        HttpRequestException h when h.StatusCode is { } code => Texts.Format(lang, "geo.http", (int)code),
+        HttpRequestException => Texts.Get(lang, "geo.offline"),
+        OperationCanceledException => Texts.Get(lang, "geo.timeout"),
+        TextException t => t.Localize(lang),
+        IOException or UnauthorizedAccessException => Texts.Get(lang, "geo.save"),
+        _ => Texts.Get(lang, "geo.unknown"),
     };
 
     private sealed class SyncProgress(Action<double> report) : IProgress<double>

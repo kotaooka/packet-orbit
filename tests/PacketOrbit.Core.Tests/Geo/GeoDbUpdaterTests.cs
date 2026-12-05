@@ -1,3 +1,4 @@
+using PacketOrbit.Core.Text;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
@@ -108,7 +109,7 @@ public sealed class GeoDbUpdaterTests : IDisposable
         var old = System.IO.Path.Combine(_dir, "dbip-city-lite-2026-11.mmdb");
         File.WriteAllText(old, "old");
         var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Gzip(Encoding.ASCII.GetBytes("not a database"))) });
-        await Assert.ThrowsAsync<InvalidDataException>(() => new GeoDbUpdater(new HttpClient(handler), _dir, _time).DownloadAsync(null, CancellationToken.None));
+        await Assert.ThrowsAsync<TextException>(() => new GeoDbUpdater(new HttpClient(handler), _dir, _time).DownloadAsync(null, CancellationToken.None));
         Assert.Equal(["dbip-city-lite-2026-11.mmdb"], Directory.GetFiles(_dir).Select(System.IO.Path.GetFileName));
         Assert.Equal("old", File.ReadAllText(old));
     }
