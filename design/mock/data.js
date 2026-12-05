@@ -1,4 +1,3 @@
-// モックアップ用のダミーデータ（実在の通信の記録ではない）
 export const ORIGIN = { city: '東京', lat: 35.68, lon: 139.69 };
 
 export const APPS = [

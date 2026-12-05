@@ -48,7 +48,6 @@ start(() => ({
   atmosphere: { color: dark ? '#8FD3E0' : '#2F5D6B', power: 4, intensity: dark ? 0.35 : 0.22, additive: dark },
   paintTexture(ctx, W, H, path, land, grat) {
     ctx.fillStyle = dark ? '#0B2B3D' : '#CFE6EA'; ctx.fillRect(0, 0, W, H);
-    // 等深線：陸から離れるほど深い色に
     const rings = dark
       ? [[70, '#0E3348'], [46, '#123B52'], [28, '#16445C'], [14, '#1B4E66']]
       : [[70, '#C3DFE4'], [46, '#B6D8DE'], [28, '#A8D0D8'], [14, '#9CC7D0']];

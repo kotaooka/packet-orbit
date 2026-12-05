@@ -1,4 +1,3 @@
-// 3 案で共有する画面の骨組み（モックアップ用）
 import { APPS, CONNS, ORIGIN, fmtRate } from './data.js';
 import { createGlobe } from './globe.js';
 
@@ -97,7 +96,6 @@ export async function start(cfgFor) {
     },
   });
 
-  // 数値のゆらぎ（実際は 1 秒ごとに更新される）
   const base = CONNS.map(c => [c.down, c.up]);
   setInterval(() => {
     CONNS.forEach((c, i) => { c.down = base[i][0] * (0.8 + Math.random() * 0.4); c.up = base[i][1] * (0.8 + Math.random() * 0.4); });

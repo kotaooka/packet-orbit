@@ -34,7 +34,6 @@
 <script type="module">
 import { start, theme } from './ui.js';
 const dark = theme === 'dark';
-// 星空（2 層。マウスにわずかに追従して奥行きを出す）
 for (const [id, n, s] of [['stars1', 260, 1.1], ['stars2', 90, 1.9]]) {
   const c = document.getElementById(id); c.width = innerWidth + 80; c.height = innerHeight + 80;
   const g = c.getContext('2d'); let seed = id.length * 977;

@@ -1,5 +1,3 @@
-// デザイン案のスクリーンショットと録画を撮る
-// 使い方: node shoot.mjs [a-radar b-orbit c-chart] [--video]
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
@@ -26,7 +24,6 @@ try {
       await page.waitForFunction(() => window.__po?.ready && document.fonts.status === 'loaded', null, { timeout: 60000 });
       await page.waitForTimeout(1500);
       await page.screenshot({ path: join(out, `${name}-${theme}-overview.png`) });
-      // 弧をクリックして詳細カードを開く（ダミーデータの 3 番目：オレゴン州）
       const p = await page.evaluate(() => window.__po.screenOf(2));
       if (video && theme === 'dark') {
         await page.mouse.move(520, 420); await page.mouse.down();

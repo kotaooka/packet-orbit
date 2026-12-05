@@ -1,4 +1,3 @@
-// 3 案で共有する地球儀の描画（モックアップ用）
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as topojson from 'https://esm.sh/topojson-client@3';
@@ -49,7 +48,6 @@ export async function createGlobe(cfg) {
   const globeGroup = new THREE.Group(); scene.add(globeGroup);
   const land = await loadLand();
 
-  // 地球本体
   if (cfg.landStyle === 'dots') {
     const base = new THREE.Mesh(new THREE.SphereGeometry(0.995, 96, 64),
       new THREE.MeshBasicMaterial({ color: C.ocean }));
@@ -87,7 +85,6 @@ export async function createGlobe(cfg) {
     }
   }
 
-  // 大気の光
   if (cfg.atmosphere) {
     const a = cfg.atmosphere;
     const mat = new THREE.ShaderMaterial({
@@ -99,7 +96,6 @@ export async function createGlobe(cfg) {
     globeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.16, 96, 64), mat));
   }
 
-  // 走査光（A 案）
   let sweep;
   if (cfg.sweep) {
     sweep = new THREE.ShaderMaterial({
@@ -111,7 +107,6 @@ export async function createGlobe(cfg) {
     globeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.004, 96, 64), sweep));
   }
 
-  // 出発点
   const o = ll2v(ORIGIN.lat, ORIGIN.lon, 1.002);
   const originDot = new THREE.Mesh(new THREE.CircleGeometry(0.014, 32), new THREE.MeshBasicMaterial({ color: C.origin }));
   originDot.position.copy(o); originDot.lookAt(o.clone().multiplyScalar(2)); globeGroup.add(originDot);
@@ -122,7 +117,6 @@ export async function createGlobe(cfg) {
     r.position.copy(o); r.lookAt(o.clone().multiplyScalar(2)); r.userData.phase = i / 3; globeGroup.add(r); rings.push(r);
   }
 
-  // 弧
   const maxRate = Math.max(...CONNS.map(c => c.down + c.up));
   const arcs = [];
   const dotTex = dotTexture();
@@ -133,7 +127,6 @@ export async function createGlobe(cfg) {
     const ang = a.angleTo(b);
     const rec = { conn: c, i, color, norm, visible: true };
     if (ang < 0.03) {
-      // 近い相手（同じ都市）は出発点まわりの光の輪で表す
       const off = ll2v(ORIGIN.lat + 0.9 * Math.sin(i * 2.4), ORIGIN.lon + 1.1 * Math.cos(i * 2.4), 1.003);
       const m = new THREE.Mesh(new THREE.RingGeometry(0.006, 0.006 + 0.01 * (0.5 + norm), 32),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
@@ -146,7 +139,6 @@ export async function createGlobe(cfg) {
     for (let s = 0; s <= 64; s++) {
       const t = s / 64;
       const p = new THREE.Vector3().copy(a).lerp(b, t).normalize();
-      // 球面線形補間
       const sinA = Math.sin(ang);
       const q = a.clone().multiplyScalar(Math.sin((1 - t) * ang) / sinA).add(b.clone().multiplyScalar(Math.sin(t * ang) / sinA));
       pts.push(q.multiplyScalar(1 + h * Math.sin(Math.PI * t) + 0.003));
@@ -161,7 +153,6 @@ export async function createGlobe(cfg) {
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: cfg.glowOpacity ?? 0.16, blending: cfg.additive === false ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false }));
     globeGroup.add(glow); globeGroup.add(core);
     rec.core = core; rec.glow = glow; rec.curve = curve; rec.mid = curve.getPoint(0.5); rec.hit = glow;
-    // 流れる粒
     if (cfg.packets !== 'dash') {
       const n = Math.max(2, Math.round(2 + 10 * norm));
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
@@ -169,7 +160,6 @@ export async function createGlobe(cfg) {
       pm.userData = { n, speed: 0.12 + 0.25 * norm, offs: Array.from({ length: n }, (_, k) => k / n) };
       globeGroup.add(pm); rec.packets = pm;
     } else {
-      // 破線が流れる（C 案）
       const tex = (() => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 4; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 30, 4); const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.repeat.set(Math.max(4, ang * 30), 1); return t; })();
       core.material.alphaMap = tex; core.material.needsUpdate = true;
       rec.dash = tex;
@@ -180,7 +170,6 @@ export async function createGlobe(cfg) {
     arcs.push(rec);
   });
 
-  // 大きさ
   function resize() {
     const w = el.clientWidth, h = el.clientHeight;
     renderer.setSize(w, h, false); camera.aspect = w / h;
@@ -190,7 +179,6 @@ export async function createGlobe(cfg) {
   }
   new ResizeObserver(resize).observe(el); resize();
 
-  // 選択
   let selected = -1, filter = null;
   function applyStyle() {
     arcs.forEach(r => {
@@ -227,7 +215,6 @@ export async function createGlobe(cfg) {
   }
   function setFilter(app) { filter = app; if (selected >= 0 && filter && CONNS[selected].app !== filter) select(-1); applyStyle(); }
 
-  // 毎フレーム
   const clock = new THREE.Clock();
   const tmp = new THREE.Vector3();
   function frame() {
