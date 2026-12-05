@@ -95,7 +95,7 @@ function renderLegend() {
   if (priv) notes.push(`同じネットワークの相手 ${priv} 件は、出発点のまわりの光の輪で表しています。`);
   if (unknown) notes.push(`場所が分からない相手が ${unknown} 件あります。`);
   if (state.geo && state.geo.status !== 'ready') notes.push('位置データが無いので、相手の場所は表示されません。設定から取り込めます。');
-  notes.push('アプリを押すとその通信だけを表示します。線や国を押すと詳細を表示します。');
+  notes.push('アプリをクリックすると、そのアプリの通信だけを表示します。弧や国をクリックすると詳細を表示します。');
   $('legendNote').textContent = notes.join('');
   if (state.filter && !groups.some(g => g.app === state.filter)) { setFilter(null); return; }
   renderAppDetail();
@@ -242,6 +242,7 @@ each(v => v.on('country', p => {
 }));
 
 const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg>';
+const breakable = s => h(s).replace(/([./-])/g, '$1<wbr>');
 const copyBtn = (key, label) => `<button type="button" class="copy" data-copy="${key}" aria-label="${label}をコピー" title="コピー">${COPY}</button>`;
 
 function bytes(b) {
@@ -271,7 +272,7 @@ function renderCard() {
   const org = orgLabel(f);
   card.innerHTML = `
     <div class="c-app"><span class="sw" aria-hidden="true"></span>${h(f.appName)}<small>${h(f.exe)}</small></div>
-    <h2 class="c-title">${h(t.title)}</h2>
+    <h2 class="c-title">${breakable(t.title)}</h2>
     <p class="c-place">${h(t.place)}${t.sub ? `<span>${h(t.sub)}</span>` : ''}</p>
     <p class="c-ended" hidden>この通信は終わりました</p>
     <dl class="c-rates"><div><dt>受信</dt><dd data-f="down"></dd></div><div><dt>送信</dt><dd data-f="up"></dd></div></dl>
@@ -365,7 +366,7 @@ each(v => v.on('select', f => {
   state.selected = f?.id ?? null;
   if (f) {
     state.lastSelectedFlow = f;
-    if (!state.proc.has(f.id) && !replay.on) source.send({ type: 'procInfo', id: f.id });
+    if (!replay.on && (!state.proc.has(f.id) || (f.pid != null && state.proc.get(f.id).pid !== f.pid))) source.send({ type: 'procInfo', id: f.id });
     if (replay.on) requestSeries(f.id);
     renderCard();
     card.hidden = false;
@@ -408,14 +409,15 @@ function cineStep() {
   globe.select(id, { silent: true });
   if (mqMotion.matches) {
     $('stage').classList.add('fade');
-    setTimeout(() => { globe.flyToArc(id, { dist: 4.3, instant: true }); $('stage').classList.remove('fade'); }, 300);
+    clearTimeout(cinema.fade);
+    cinema.fade = setTimeout(() => { if (cinema.on) globe.flyToArc(id, { dist: 4.3, instant: true }); $('stage').classList.remove('fade'); }, 300);
   } else globe.flyToArc(id, { dist: 4.3 });
   const t = cardTitle(f);
   const c = $('cine');
   c.style.setProperty('--c', colorFor(f.app, resolvedTheme()));
   c.style.setProperty('--cine-ms', `${cinema.ms}ms`);
   c.innerHTML = `<div class="c-app"><span class="sw" aria-hidden="true"></span>${h(f.appName)}</div>
-    <div class="cine-title">${h(t.title)}</div>
+    <div class="cine-title">${breakable(t.title)}</div>
     <div class="cine-sub"><span>${h(t.place)}${t.sub ? `・${h(t.sub)}` : ''}</span><span>${num(f.down + f.up)}</span></div>
     <div class="cine-bar" aria-hidden="true"><i></i></div>`;
   c.hidden = false;
@@ -438,6 +440,8 @@ function stopCinema() {
   if (!cinema.on) return;
   cinema.on = false;
   clearTimeout(cinema.timer);
+  clearTimeout(cinema.fade);
+  $('stage').classList.remove('fade');
   cinema.current = null;
   $('cine').hidden = true;
   $('cineBtn').setAttribute('aria-pressed', 'false');
@@ -473,17 +477,21 @@ function onHistoryState(hst) {
   if (has) requestTimeline().then(() => { if (switched && hst.source === 'file') seek(tl.from); });
 }
 
-let tlWaiter = null;
+const tlWaiters = [];
 function requestTimeline() {
   const h = state.history;
-  if (!h || h.first == null) return Promise.resolve();
+  if (!h) return Promise.resolve();
+  if (h.first == null) {
+    if (h.source === 'local' && h.days > 0) source.send({ type: 'history', action: 'timeline', from: Date.now() - 3600000, to: Date.now() + 10000, bins: 60 });
+    return Promise.resolve();
+  }
   const from = h.first;
   const to = h.source === 'local' ? Math.max(h.last + 10000, Date.now()) : h.last + 10000;
   const w = $('tlTrack').clientWidth || 600;
   source.send({ type: 'history', action: 'timeline', from, to, bins: Math.max(60, Math.min(800, Math.floor(w / 2))) });
-  return new Promise(r => { tlWaiter = r; });
+  return new Promise(r => { tlWaiters.push(r); });
 }
-setInterval(() => { if (state.history?.source === 'local' && !$('timeline').hidden) requestTimeline(); }, 30000);
+setInterval(() => { if (state.history?.source === 'local') requestTimeline(); }, 30000);
 
 function drawTimeline() {
   const cv = $('tlCanvas');
@@ -541,7 +549,6 @@ function seek(t) {
     replay.on = true;
     stopCinema();
     if (state.paused) setPaused(false);
-    state.lastLiveSelected = state.selected;
   }
   requestAt();
   renderReplayUi();
@@ -549,9 +556,11 @@ function seek(t) {
 
 function requestAt() {
   if (replay.waiting) { replay.want = replay.t; return; }
-  replay.waiting = true;
-  source.send({ type: 'history', action: 'at', t: Math.round(replay.t) });
-  setTimeout(() => { replay.waiting = false; }, 3000);
+  const t = Math.round(replay.t);
+  replay.waiting = t;
+  source.send({ type: 'history', action: 'at', t });
+  clearTimeout(replay.waitTimer);
+  replay.waitTimer = setTimeout(() => { if (replay.waiting === t) { replay.waiting = false; if (replay.want != null) { replay.want = null; requestAt(); } } }, 3000);
 }
 
 function requestSeries(id) {
@@ -561,7 +570,9 @@ function requestSeries(id) {
 }
 
 function onHistoryAt(msg) {
+  if (msg.t !== replay.waiting) return;
   replay.waiting = false;
+  clearTimeout(replay.waitTimer);
   if (!replay.on) return;
   applySnapshot({ flows: msg.flows, totals: msg.totals, at: new Date(msg.at).toISOString() });
   if (state.selected && (Math.abs(replay.t - replay.seriesAt) >= 10000 || !replay.series.has(state.selected))) requestSeries(state.selected);
@@ -572,6 +583,9 @@ function exitReplay() {
   if (!replay.on) return;
   setPlaying(false);
   replay.on = false;
+  replay.waiting = false;
+  replay.want = null;
+  clearTimeout(replay.waitTimer);
   replay.series.clear();
   renderReplayUi();
   if (state.lastLive) applySnapshot(state.lastLive);
@@ -907,9 +921,13 @@ source.onMessage(msg => {
     if (state.paused) { state.pending = msg; return; }
     applySnapshot(msg);
   } else if (msg.type === 'timeline') {
+    if (state.history && state.history.first == null && msg.first != null && msg.source === state.history.source) {
+      onHistoryState({ ...state.history, first: msg.first, last: msg.last });
+      return;
+    }
     tl.from = msg.from; tl.to = msg.to; tl.bins = msg.bins; tl.source = msg.source;
     drawTimeline();
-    if (tlWaiter) { const w = tlWaiter; tlWaiter = null; w(); }
+    for (const w of tlWaiters.splice(0)) w();
   } else if (msg.type === 'historyAt') {
     onHistoryAt(msg);
   } else if (msg.type === 'series') {

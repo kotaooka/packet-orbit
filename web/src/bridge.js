@@ -17,6 +17,7 @@ class HostSource {
 
   send(msg) {
     this.sent.push(msg);
+    if (this.sent.length > 200) this.sent.splice(0, this.sent.length - 200);
     this.webview.postMessage(msg);
   }
 }

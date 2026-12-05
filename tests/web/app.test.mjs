@@ -133,6 +133,33 @@ test('設定に運営元のデータと部品のライセンスを表示する',
   await page.close();
 });
 
+test('カードの見出しは点やハイフンの後ろで折り返し、コピーのボタンは 24px 以上', async () => {
+  const { page } = await open('static', { viewport: { width: 960, height: 600 } });
+  await page.evaluate(() => window.__po.globe.select('chrome.exe|142.250.196.110'));
+  await page.locator('#card.open').waitFor();
+  assert.match(await page.locator('.c-title').innerHTML(), /googlevideo\.<wbr>com/);
+  assert.equal(await page.locator('.c-title').evaluate(e => getComputedStyle(e).wordBreak), 'normal');
+  for (const b of await page.locator('#card .copy').all()) {
+    const r = await b.boundingBox();
+    assert.ok(r.width >= 24 && r.height >= 24, JSON.stringify(r));
+  }
+  await page.close();
+});
+
+test('記録が空で始まっても、記録ができるとタイムラインが出る', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.clock.install();
+  await page.goto(`${base}?demo=live`);
+  await page.waitForFunction(() => window.__po && document.body.classList.contains('ready'));
+  const kept = await page.evaluate(() => { const s = window.__po.source; window.__kept = s.history; s.onHistory({ action: 'clear' }); return window.__kept.length; });
+  assert.ok(kept > 0);
+  await page.waitForFunction(() => document.getElementById('timeline').hidden);
+  await page.evaluate(() => { window.__po.source.history = window.__kept; });
+  await page.clock.fastForward(31000);
+  await page.waitForFunction(() => !document.getElementById('timeline').hidden, null, { timeout: 5000 });
+  await page.close();
+});
+
 test('最小の窓（960×600）で凡例とカードが重ならない', async () => {
   const { page } = await open('static', { viewport: { width: 960, height: 600 } });
   await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
