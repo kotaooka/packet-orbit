@@ -276,8 +276,8 @@ function renderCard() {
     <p class="c-ended" hidden>この通信は終わりました</p>
     <dl class="c-rates"><div><dt>受信</dt><dd data-f="down"></dd></div><div><dt>送信</dt><dd data-f="up"></dd></div></dl>
     <svg class="spark" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path class="up"></path><path class="down"></path></svg>
-    <div class="spark-legend"><span>直近 60 秒</span><span>実線 受信・点線 送信</span></div>
-    <dl class="c-sec">
+    <div class="spark-legend"><span class="spark-span">直近 60 秒</span><span>実線 受信・点線 送信</span></div>
+    <dl class="c-sec c-totals">
       <div><dt>通算の受信</dt><dd data-f="totalDown"></dd></div>
       <div><dt>通算の送信</dt><dd data-f="totalUp"></dd></div>
       <div><dt>最初に見えた時刻</dt><dd data-f="seen"></dd></div>
@@ -317,7 +317,11 @@ function updateCard() {
   set('seen', seen ? `<span class="num">${seen}</span>` : '—');
   set('dur', seen ? h(fmtDuration(state.now - Date.parse(f.firstSeen))) : '—');
   set('dist', f.lat != null && state.origin && f.kind === 'public' ? `<span class="num">${distanceKm(state.origin, f).toLocaleString('ja-JP')}</span> km` : '—');
-  const pts = state.series.get(f.id);
+  card.querySelector('.c-totals').hidden = replay.on;
+  card.querySelector('.c-proc').hidden = replay.on && !state.proc.has(f.id);
+  card.querySelector('.c-actions').hidden = replay.on && !state.proc.has(f.id);
+  card.querySelector('.spark-span').textContent = replay.on ? `${fmtStamp(replay.t)} までの 10 分` : '直近 60 秒';
+  const pts = replay.on ? (replay.series.get(f.id) ?? []) : state.series.get(f.id);
   const max = Math.max(1, ...pts.map(p => Math.max(p.down, p.up)));
   card.querySelector('.spark path.down').setAttribute('d', sparkPath(pts, 'down', 300, 44, max));
   card.querySelector('.spark path.up').setAttribute('d', sparkPath(pts, 'up', 300, 44, max));
@@ -361,7 +365,8 @@ each(v => v.on('select', f => {
   state.selected = f?.id ?? null;
   if (f) {
     state.lastSelectedFlow = f;
-    if (!state.proc.has(f.id)) source.send({ type: 'procInfo', id: f.id });
+    if (!state.proc.has(f.id) && !replay.on) source.send({ type: 'procInfo', id: f.id });
+    if (replay.on) requestSeries(f.id);
     renderCard();
     card.hidden = false;
     requestAnimationFrame(() => card.classList.add('open'));
@@ -442,6 +447,245 @@ function stopCinema() {
 
 $('cineBtn').addEventListener('click', e => { e.stopPropagation(); cinema.on ? stopCinema() : startCinema(); });
 for (const type of ['pointerdown', 'wheel']) document.addEventListener(type, e => { if (cinema.on && !e.target.closest?.('#cineBtn')) stopCinema(); }, { capture: true, passive: true });
+
+const replay = { on: false, t: 0, playing: false, speed: 60, timer: null, waiting: false, want: null, series: new Map(), seriesAt: 0 };
+const tl = { from: 0, to: 0, bins: [], sel: null, source: 'local' };
+
+function fmtStamp(ms, withSec = true) {
+  const d = new Date(ms);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}${withSec ? `:${p(d.getSeconds())}` : ''}`;
+}
+
+function onHistoryState(hst) {
+  const prev = state.history;
+  state.history = hst ?? null;
+  const has = !!hst && hst.first != null;
+  $('timeline').hidden = !has;
+  document.body.classList.toggle('has-timeline', has);
+  $('recTag').hidden = !hst || hst.days <= 0 || hst.source !== 'local';
+  if (hst) $('recTag').title = `通信をこの PC に記録しています（${hst.days} 日分）`;
+  $('fileTag').hidden = hst?.source !== 'file';
+  $('fileName').textContent = hst?.fileName ?? '';
+  if ($('settings').open) renderHistorySettings();
+  const switched = (prev?.source ?? 'local') !== (hst?.source ?? 'local');
+  if (switched || !has) { tl.sel = null; if (replay.on) exitReplay(); }
+  if (has) requestTimeline().then(() => { if (switched && hst.source === 'file') seek(tl.from); });
+}
+
+let tlWaiter = null;
+function requestTimeline() {
+  const h = state.history;
+  if (!h || h.first == null) return Promise.resolve();
+  const from = h.first;
+  const to = h.source === 'local' ? Math.max(h.last + 10000, Date.now()) : h.last + 10000;
+  const w = $('tlTrack').clientWidth || 600;
+  source.send({ type: 'history', action: 'timeline', from, to, bins: Math.max(60, Math.min(800, Math.floor(w / 2))) });
+  return new Promise(r => { tlWaiter = r; });
+}
+setInterval(() => { if (state.history?.source === 'local' && !$('timeline').hidden) requestTimeline(); }, 30000);
+
+function drawTimeline() {
+  const cv = $('tlCanvas');
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  const dpr = Math.min(devicePixelRatio, 2);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const css = getComputedStyle(document.documentElement);
+  const accent = css.getPropertyValue('--accent').trim() || '#B4B0FF';
+  const ink2 = css.getPropertyValue('--ink-2').trim() || '#A3A0D6';
+  const span = tl.to - tl.from || 1;
+  const x = t => (t - tl.from) / span * w;
+  const max = Math.max(1, ...tl.bins.map(b => b.down + b.up));
+  if (tl.sel) {
+    ctx.fillStyle = accent; ctx.globalAlpha = 0.18;
+    ctx.fillRect(x(tl.sel[0]), 0, Math.max(2, x(tl.sel[1]) - x(tl.sel[0])), h);
+  }
+  ctx.globalAlpha = 0.55; ctx.fillStyle = accent;
+  ctx.beginPath(); ctx.moveTo(0, h - 12);
+  const bw = w / Math.max(1, tl.bins.length);
+  tl.bins.forEach((b, i) => { const y = h - 12 - Math.sqrt((b.down + b.up) / max) * (h - 16); ctx.lineTo(i * bw, y); ctx.lineTo((i + 1) * bw, y); });
+  ctx.lineTo(w, h - 12); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = ink2; ctx.fillRect(0, h - 12, w, 1);
+  if (replay.on) {
+    const cx = x(replay.t);
+    ctx.fillStyle = css.getPropertyValue('--ink').trim() || '#fff';
+    ctx.fillRect(cx - 1, 0, 2, h - 10);
+    ctx.beginPath(); ctx.arc(cx, 4, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  $('tlStart').textContent = tl.bins.length ? fmtStamp(tl.from, false) : '';
+  $('tlEnd').textContent = tl.bins.length ? (tl.source === 'local' && !replay.on ? 'いま' : fmtStamp(tl.to, false)) : '';
+  const track = $('tlTrack');
+  track.setAttribute('aria-valuenow', String(Math.round(((replay.on ? replay.t : tl.to) - tl.from) / span * 100)));
+  track.setAttribute('aria-valuetext', replay.on ? fmtStamp(replay.t) : 'いま');
+}
+new ResizeObserver(() => drawTimeline()).observe($('tlTrack'));
+
+function renderReplayUi() {
+  $('replayTag').hidden = !replay.on;
+  $('replayTime').textContent = replay.on ? fmtStamp(replay.t) : '';
+  $('tlTime').textContent = replay.on ? fmtStamp(replay.t) : 'いま';
+  $('tlNow').hidden = !replay.on;
+  $('tlPlay').setAttribute('aria-pressed', String(replay.playing));
+  $('tlPlay').setAttribute('aria-label', replay.playing ? '停止' : '再生');
+  drawTimeline();
+}
+
+function seek(t) {
+  if (!tl.to) return;
+  replay.t = Math.max(tl.from, Math.min(tl.to - 1, t));
+  if (!replay.on) {
+    replay.on = true;
+    stopCinema();
+    if (state.paused) setPaused(false);
+    state.lastLiveSelected = state.selected;
+  }
+  requestAt();
+  renderReplayUi();
+}
+
+function requestAt() {
+  if (replay.waiting) { replay.want = replay.t; return; }
+  replay.waiting = true;
+  source.send({ type: 'history', action: 'at', t: Math.round(replay.t) });
+  setTimeout(() => { replay.waiting = false; }, 3000);
+}
+
+function requestSeries(id) {
+  if (!replay.on || !id) return;
+  replay.seriesAt = replay.t;
+  source.send({ type: 'history', action: 'series', id, from: Math.round(replay.t - 600000), to: Math.round(replay.t + 10000) });
+}
+
+function onHistoryAt(msg) {
+  replay.waiting = false;
+  if (!replay.on) return;
+  applySnapshot({ flows: msg.flows, totals: msg.totals, at: new Date(msg.at).toISOString() });
+  if (state.selected && (Math.abs(replay.t - replay.seriesAt) >= 10000 || !replay.series.has(state.selected))) requestSeries(state.selected);
+  if (replay.want != null) { replay.want = null; requestAt(); }
+}
+
+function exitReplay() {
+  if (!replay.on) return;
+  setPlaying(false);
+  replay.on = false;
+  replay.series.clear();
+  renderReplayUi();
+  if (state.lastLive) applySnapshot(state.lastLive);
+  if (state.selected) renderCard();
+}
+
+function setPlaying(p) {
+  replay.playing = p;
+  clearInterval(replay.timer);
+  if (p) {
+    if (!replay.on) seek(tl.to - 600000 * replay.speed / 60);
+    replay.timer = setInterval(() => {
+      const next = replay.t + replay.speed * 250;
+      if (next >= tl.to - 10000) { replay.t = tl.to - 10000; setPlaying(false); requestAt(); renderReplayUi(); return; }
+      replay.t = next;
+      requestAt();
+      renderReplayUi();
+    }, 250);
+  }
+  renderReplayUi();
+}
+
+$('tlPlay').addEventListener('click', () => setPlaying(!replay.playing));
+$('tlNow').addEventListener('click', exitReplay);
+document.querySelectorAll('input[name=speed]').forEach(r => r.addEventListener('change', () => { replay.speed = +r.value; }));
+$('fileClose').addEventListener('click', () => source.send({ type: 'history', action: 'close' }));
+
+{
+  const track = $('tlTrack');
+  let drag = null;
+  const tAt = e => { const r = track.getBoundingClientRect(); return tl.from + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (tl.to - tl.from); };
+  track.addEventListener('pointerdown', e => {
+    if (!tl.to) return;
+    track.setPointerCapture(e.pointerId);
+    drag = { sel: e.shiftKey, t0: tAt(e) };
+    if (drag.sel) { tl.sel = [drag.t0, drag.t0]; drawTimeline(); }
+    else { setPlaying(false); seek(drag.t0); }
+  });
+  track.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const t = tAt(e);
+    if (drag.sel) { tl.sel = [Math.min(drag.t0, t), Math.max(drag.t0, t)]; drawTimeline(); }
+    else seek(t);
+  });
+  track.addEventListener('pointerup', () => {
+    if (drag?.sel && tl.sel && tl.sel[1] - tl.sel[0] < 10000) tl.sel = null;
+    drag = null;
+    drawTimeline();
+  });
+  track.addEventListener('keydown', e => {
+    const step = (e.shiftKey ? 600000 : 60000);
+    if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); seek((replay.on ? replay.t : tl.to) - step); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (replay.on) seek(replay.t + step); }
+    if (e.key === 'End') { e.preventDefault(); exitReplay(); }
+  });
+}
+
+function histRange(kind) {
+  const h = state.history;
+  if (!h || h.first == null) return null;
+  const end = h.source === 'local' ? Date.now() : h.last + 10000;
+  if (kind === 'hour') return [end - 3600000, end];
+  if (kind === 'today') { const d = new Date(end); d.setHours(0, 0, 0, 0); return [d.getTime(), end]; }
+  if (kind === 'sel') return tl.sel ? [Math.round(tl.sel[0]), Math.round(tl.sel[1])] : null;
+  return [h.first, h.last + 10000];
+}
+
+$('tlMenu').addEventListener('click', () => {
+  $('histRangeSel').disabled = !tl.sel;
+  $('histRangeSel').closest('label').classList.toggle('off', !tl.sel);
+  if (!tl.sel && $('histRangeSel').checked) document.querySelector('input[name=histRange][value=hour]').checked = true;
+  $('histRangeNote').textContent = tl.sel ? `選んだ範囲：${fmtStamp(tl.sel[0], false)} 〜 ${fmtStamp(tl.sel[1], false)}` : 'タイムラインを Shift を押しながらなぞると範囲を選べます。';
+  $('histDlg').showModal();
+});
+$('histClose').addEventListener('click', () => $('histDlg').close());
+$('histExport').addEventListener('click', () => {
+  const kind = document.querySelector('input[name=histRange]:checked').value;
+  const format = document.querySelector('input[name=histFormat]:checked').value;
+  const r = histRange(kind);
+  if (!r) return;
+  source.send({ type: 'history', action: 'export', format, from: r[0], to: r[1] });
+  $('histDlg').close();
+});
+$('histImport').addEventListener('click', () => { source.send({ type: 'history', action: 'import' }); $('histDlg').close(); });
+
+function renderHistorySettings() {
+  const h = state.history;
+  const days = String(h?.days ?? 7);
+  const r = document.querySelector(`input[name=histDays][value="${days}"]`);
+  if (r) r.checked = true;
+  const [n, u] = fmtBytes(h?.sizeBytes ?? 0);
+  $('histSize').textContent = `保存している記録 ${n} ${u}`;
+  clearConfirm();
+}
+let clearTimer = null;
+function clearConfirm() {
+  clearTimeout(clearTimer);
+  $('histClear').textContent = '記録をすべて消す';
+  $('histClear').classList.remove('primary');
+  $('histClear').dataset.armed = '';
+}
+$('histClear').addEventListener('click', () => {
+  const b = $('histClear');
+  if (!b.dataset.armed) {
+    b.dataset.armed = '1';
+    b.textContent = 'もう一度押すと消します（元に戻せません）';
+    b.classList.add('primary');
+    clearTimer = setTimeout(clearConfirm, 5000);
+    return;
+  }
+  clearConfirm();
+  source.send({ type: 'history', action: 'clear' });
+});
+document.querySelectorAll('input[name=histDays]').forEach(r => r.addEventListener('change', () => source.send({ type: 'setHistory', days: +r.value })));
 
 function setPaused(p) {
   state.paused = p;
@@ -590,6 +834,7 @@ $('settingsBtn').addEventListener('click', () => {
   document.querySelector(`input[name=theme][value="${state.theme}"]`).checked = true;
   $('settingsOrigin').textContent = state.origin?.name ?? '未設定';
   renderGeo();
+  renderHistorySettings();
   $('settings').showModal();
 });
 $('settingsClose').addEventListener('click', () => $('settings').close());
@@ -616,11 +861,12 @@ document.addEventListener('keydown', e => {
     if (!$('exportMenu').hidden) { closeMenu(); $('exportBtn').focus(); return; }
     if (state.selected) { view.select(null); return; }
     if (state.side !== 'legend') { closeSide(); return; }
+    if (replay.on) { exitReplay(); return; }
     if (state.query) { state.query = ''; $('search').value = ''; $('searchBox').classList.remove('open'); applyFilter(); return; }
     if (state.filter) { setFilter(null); return; }
     return;
   }
-  if (e.key === ' ' && !e.target.closest?.('button, a, [role=menuitem]')) { e.preventDefault(); setPaused(!state.paused); return; }
+  if (e.key === ' ' && !e.target.closest?.('button, a, [role=menuitem]')) { e.preventDefault(); if (replay.on) setPlaying(!replay.playing); else setPaused(!state.paused); return; }
   const step = e.shiftKey ? 15 : 5;
   const keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
   if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.altKey && !e.metaKey) { cinema.on ? stopCinema() : startCinema(); return; }
@@ -650,13 +896,25 @@ source.onMessage(msg => {
     state.geo = msg.geo;
     state.needsOrigin = msg.needsOrigin;
     renderGeo();
+    onHistoryState(msg.history);
     if (msg.needsOrigin) openOrigin();
     else maybeAskGeo();
     renderLegend();
   } else if (msg.type === 'snapshot') {
     state.series.push(Date.parse(msg.at ?? '') || Date.now(), msg.flows);
+    state.lastLive = msg;
+    if (replay.on) return;
     if (state.paused) { state.pending = msg; return; }
     applySnapshot(msg);
+  } else if (msg.type === 'timeline') {
+    tl.from = msg.from; tl.to = msg.to; tl.bins = msg.bins; tl.source = msg.source;
+    drawTimeline();
+    if (tlWaiter) { const w = tlWaiter; tlWaiter = null; w(); }
+  } else if (msg.type === 'historyAt') {
+    onHistoryAt(msg);
+  } else if (msg.type === 'series') {
+    replay.series.set(msg.id, msg.points);
+    if (msg.id === state.selected) updateCard();
   } else if (msg.type === 'procInfo') {
     state.proc.set(msg.id, msg);
     if (msg.id === state.selected) renderProc();
@@ -677,5 +935,5 @@ renderOriginButton();
 source.start();
 loadCountries('./countries.json').then(list => { state.countries = list; window.__po.countries = list; views.map.setCountries(list); }).catch(() => {});
 setView('globe', false);
-window.__po = { globe, views, state, source, cinema, get view() { return view; } };
+window.__po = { globe, views, state, source, cinema, replay, tl, get view() { return view; } };
 document.body.classList.add('ready');

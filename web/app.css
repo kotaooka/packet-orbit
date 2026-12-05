@@ -327,3 +327,33 @@ body.ready { opacity: 1; }
 .stage { transition: opacity 300ms linear; }
 @media (prefers-reduced-motion: reduce) { .cine { animation: none; } .cine .cine-bar i { animation: none; } }
 .tot .lbl, .tot { white-space: nowrap; }
+
+.tags { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); display: flex; justify-content: center; gap: 8px; z-index: 3; max-width: calc(100vw - 740px); min-width: 240px; flex-wrap: wrap; pointer-events: none; }
+.tags > * { pointer-events: auto; }
+.tag.file { display: inline-flex; align-items: center; gap: 4px; background: var(--panel-solid); color: var(--ink); border: 1px solid var(--panel-line); font-weight: 500; max-width: 420px; }
+.tag.file #fileName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; min-width: 0; }
+.tag.file button { margin-left: 6px; border: 0; border-radius: 999px; padding: 1px 10px; background: var(--hover); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.tag.file button:focus-visible { outline: 2px solid var(--focus); }
+.rec { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11px; color: var(--ink-2); background: var(--panel); border: 1px solid var(--panel-line); }
+.rec i { width: 7px; height: 7px; border-radius: 50%; background: #FF5D7A; box-shadow: 0 0 8px #FF5D7A; }
+
+.timeline { position: fixed; left: 24px; right: 24px; bottom: 44px; height: 52px; padding: 6px 8px; border-radius: 999px; display: flex; align-items: center; gap: 10px; z-index: 2; }
+.timeline .pill.icon { width: 38px; height: 38px; flex: none; }
+#tlPlay .i-pause { display: none; }
+#tlPlay[aria-pressed=true] .i-play { display: none; }
+#tlPlay[aria-pressed=true] .i-pause { display: inline; }
+#tlPlay .i-play { fill: currentColor; stroke: none; }
+.tl-speed { margin: 0; flex: none; }
+.tl-track { position: relative; flex: 1; height: 38px; min-width: 120px; cursor: ew-resize; border-radius: 10px; touch-action: none; }
+.tl-track:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tl-track canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tl-edge { position: absolute; bottom: -2px; left: 4px; font-size: 10px; color: var(--ink-2); pointer-events: none; }
+.tl-edge.end { left: auto; right: 4px; }
+.tl-time { flex: none; min-width: 112px; text-align: right; font-size: 13px; }
+.timeline .btn { height: 34px; flex: none; }
+body.has-timeline .card, body.has-timeline .cine { bottom: 108px; }
+body.has-timeline .card { max-height: calc(100vh - 76px - 108px); }
+body.has-timeline .legend { max-height: calc(100vh - 76px - 112px); }
+body.has-timeline .notice { bottom: 108px; }
+.seg { flex-wrap: wrap; }
+@media (max-width: 1100px) { .tl-speed span { padding: 4px 8px; } .tl-time { min-width: 96px; font-size: 12px; } }

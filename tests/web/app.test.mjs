@@ -504,3 +504,108 @@ test('シネマモードは C で始まり上位の相手から順に巡り、�
   assert.equal(await page.evaluate(() => window.__po.cinema.on), false);
   await page.close();
 });
+
+test('タイムラインを押すとその時刻の通信が出て、再生・速さ・いまに戻るが効き、記録中の印が出る', async () => {
+  const { page, errors } = await open('static');
+  await page.locator('#timeline').waitFor();
+  assert.equal(await page.locator('#recTag').isVisible(), true);
+  await page.waitForFunction(() => window.__po.tl.bins.length > 0);
+  const box = await page.locator('#tlTrack').boundingBox();
+  const t = await page.evaluate(() => Date.now() - 55 * 60000);
+  const x = await page.evaluate(t => { const { tl } = window.__po; return (t - tl.from) / (tl.to - tl.from); }, t);
+  await page.mouse.click(box.x + box.width * x, box.y + box.height / 2);
+  await page.locator('#replayTag').waitFor();
+  await page.locator('#tlNow').waitFor();
+  await page.waitForFunction(() => window.__po.state.flows.find(f => f.app === 'steam')?.down > 5e6);
+  const legend = await page.locator('#appList button[data-app=steam] .rt').innerText();
+  assert.match(legend, /MB\/s/);
+  assert.ok(await page.evaluate(() => window.__po.source.sent.some(m => m.type === 'history' && m.action === 'at')));
+  await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
+  await page.locator('#card.open').waitFor();
+  await page.waitForFunction(() => (window.__po.replay.series.get('steam.exe|23.62.226.17') ?? []).length >= 50);
+  assert.match(await page.locator('#card').innerText(), /までの 10 分/);
+  assert.equal(await page.locator('#card .c-totals').isVisible(), false);
+  await page.keyboard.press('Escape');
+  await page.locator('label:has(input[name=speed][value="600"])').click();
+  const t0 = await page.evaluate(() => window.__po.replay.t);
+  await page.locator('#tlPlay').click();
+  await page.waitForTimeout(800);
+  const t1 = await page.evaluate(() => window.__po.replay.t);
+  assert.ok(t1 - t0 >= 300000, `${t1 - t0}`);
+  await page.locator('#tlNow').click();
+  await page.locator('#replayTag').waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => window.__po.replay.on), false);
+  assert.ok(await page.evaluate(() => window.__po.state.flows.find(f => f.app === 'steam').down < 5e6));
+  for (const [key, check] of [['2', 'map'], ['3', 'flow']]) {
+    await page.keyboard.press(key);
+    await page.mouse.click(box.x + box.width * x, box.y + box.height / 2);
+    await page.waitForFunction(k => {
+      const v = window.__po.views[k];
+      const f = k === 'map' ? v.arcs.get('steam.exe|23.62.226.17')?.flow : v.flows.find(z => z.id === 'steam.exe|23.62.226.17');
+      return window.__po.replay.on && f?.down > 5e6;
+    }, check);
+    await page.locator('#tlNow').click();
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('記録の書き出しで期間と形式が送られ、選んだ範囲も使え、読み込むとファイル名が出て閉じると戻る', async () => {
+  const { page } = await open('static');
+  await page.locator('#timeline').waitFor();
+  await page.waitForFunction(() => window.__po.tl.bins.length > 0);
+  await page.locator('#tlMenu').click();
+  await page.locator('#histDlg[open]').waitFor();
+  assert.equal(await page.locator('#histRangeSel').isDisabled(), true);
+  await page.locator('label:has(input[name=histRange][value=all])').click();
+  await page.locator('label:has(input[name=histFormat][value=csv])').click();
+  await page.locator('#histExport').click();
+  const ex = await page.evaluate(() => window.__po.source.sent.find(m => m.type === 'history' && m.action === 'export'));
+  const h = await page.evaluate(() => window.__po.state.history);
+  assert.equal(ex.format, 'csv');
+  assert.equal(ex.from, h.first);
+  await page.waitForFunction(() => /packet-orbit-history-.*\.csv/.test(document.querySelector('#notice')?.textContent ?? ''));
+  const box = await page.locator('#tlTrack').boundingBox();
+  await page.keyboard.down('Shift');
+  await page.mouse.move(box.x + box.width * 0.2, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + 10, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  assert.ok(await page.evaluate(() => !!window.__po.tl.sel));
+  await page.locator('#tlMenu').click();
+  await page.locator('label:has(input[name=histRange][value=sel])').click();
+  await page.locator('label:has(input[name=histFormat][value=json])').click();
+  await page.locator('#histExport').click();
+  const sel = await page.evaluate(() => { const s = window.__po.source.sent.filter(m => m.type === 'history' && m.action === 'export').at(-1); return [s.format, s.to - s.from, window.__po.tl.sel]; });
+  assert.equal(sel[0], 'json');
+  assert.ok(Math.abs(sel[1] - (sel[2][1] - sel[2][0])) <= 2);
+  await page.locator('#tlMenu').click();
+  await page.locator('#histImport').click();
+  await page.locator('#fileTag').waitFor();
+  assert.match(await page.locator('#fileTag').innerText(), /packet-orbit-history-demo\.json/);
+  await page.locator('#replayTag').waitFor();
+  assert.equal(await page.locator('#recTag').isVisible(), false);
+  await page.locator('#fileClose').click();
+  await page.locator('#fileTag').waitFor({ state: 'hidden' });
+  await page.locator('#replayTag').waitFor({ state: 'hidden' });
+  await page.close();
+});
+
+test('設定で記録の期間を選ぶと setHistory が送られ、すべて消すは 2 回押すと消える', async () => {
+  const { page } = await open('static');
+  await page.locator('#settingsBtn').click();
+  await page.locator('#settings[open]').waitFor();
+  assert.equal(await page.locator('input[name=histDays][value="7"]').isChecked(), true);
+  assert.match(await page.locator('#histSize').innerText(), /保存している記録 \d/);
+  await page.locator('label:has(input[name=histDays][value="1"])').click();
+  assert.ok(await page.evaluate(() => window.__po.source.sent.some(m => m.type === 'setHistory' && m.days === 1)));
+  await page.locator('label:has(input[name=histDays][value="0"])').click();
+  await page.locator('#recTag').waitFor({ state: 'hidden' });
+  await page.locator('#histClear').click();
+  assert.equal(await page.evaluate(() => window.__po.source.sent.some(m => m.action === 'clear')), false);
+  await page.locator('#histClear').click();
+  assert.equal(await page.evaluate(() => window.__po.source.sent.some(m => m.action === 'clear')), true);
+  await page.locator('#timeline').waitFor({ state: 'hidden' });
+  await page.close();
+});

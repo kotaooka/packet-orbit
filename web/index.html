@@ -24,7 +24,6 @@
     <div class="tot"><span class="lbl">送信</span><span id="totUp"><b class="num">0</b><span class="unit">B/s</span></span></div>
     <div class="tot"><span class="lbl">相手</span><b class="num" id="totCount">0</b></div>
   </div>
-  <span class="tag" id="pausedTag" hidden>一時停止中</span>
   <div class="bar-end">
     <div class="seg views" role="radiogroup" aria-label="表示の切り替え">
       <label title="地球儀（1）"><input type="radio" name="view" value="globe" checked aria-label="地球儀"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.6 2.5 13.4 0 16M12 4c-2.5 2.6-2.5 13.4 0 16"/></svg></span></label>
@@ -54,6 +53,13 @@
   </div>
 </header>
 
+<div class="tags" aria-live="polite">
+  <span class="rec" id="recTag" hidden><i aria-hidden="true"></i>記録中</span>
+  <span class="tag" id="pausedTag" hidden>一時停止中</span>
+  <span class="tag" id="replayTag" hidden>再生中 <b class="num" id="replayTime"></b></span>
+  <span class="tag file" id="fileTag" hidden>読み込み中：<span id="fileName"></span><button type="button" id="fileClose">閉じる</button></span>
+</div>
+
 <aside class="legend panel" id="legend" hidden>
   <div class="view" id="legendView">
     <h2>アプリ</h2>
@@ -78,6 +84,23 @@
 </aside>
 
 <section class="card panel" id="card" hidden aria-live="polite"></section>
+
+<section class="timeline panel" id="timeline" hidden aria-label="記録のタイムライン">
+  <button type="button" class="pill icon" id="tlPlay" aria-label="再生" aria-pressed="false" title="再生と停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l10.5-6.5z"/><path class="i-pause" d="M9 6v12M15 6v12"/></svg></button>
+  <div class="seg sm tl-speed" role="radiogroup" aria-label="再生の速さ">
+    <label><input type="radio" name="speed" value="1"><span>1×</span></label>
+    <label><input type="radio" name="speed" value="10"><span>10×</span></label>
+    <label><input type="radio" name="speed" value="60" checked><span>60×</span></label>
+    <label><input type="radio" name="speed" value="600"><span>600×</span></label>
+  </div>
+  <div class="tl-track" id="tlTrack" tabindex="0" role="slider" aria-label="再生する時刻" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+    <canvas id="tlCanvas"></canvas>
+    <span class="tl-edge num" id="tlStart"></span><span class="tl-edge end num" id="tlEnd"></span>
+  </div>
+  <span class="tl-time num" id="tlTime">いま</span>
+  <button type="button" class="btn" id="tlNow" hidden>いまに戻る</button>
+  <button type="button" class="pill icon" id="tlMenu" aria-label="記録の書き出しと読み込み" title="記録の書き出しと読み込み"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
+</section>
 
 <div class="empty" id="empty" hidden>
   <p class="empty-title">今は通信がありません</p>
@@ -128,7 +151,45 @@
     <div class="set-line"><span id="geoStatus"></span><button type="button" class="btn" id="geoBtn">取り込む</button></div>
     <p class="set-note">IP アドレスの位置データは <a href="https://db-ip.com" data-external>DB-IP.com</a> の IP Geolocation Lite（CC BY 4.0）を使っています。月に一度、新しい版を取り込みます。位置はおおよそで、大手のサービスは実際とは違う国に表示されることがあります。</p>
   </section>
+  <section class="set-row">
+    <h3>通信の記録</h3>
+    <div class="seg" role="radiogroup" aria-label="記録を残す期間">
+      <label><input type="radio" name="histDays" value="0"><span>記録しない</span></label>
+      <label><input type="radio" name="histDays" value="1"><span>1 日</span></label>
+      <label><input type="radio" name="histDays" value="7"><span>7 日</span></label>
+      <label><input type="radio" name="histDays" value="30"><span>30 日</span></label>
+    </div>
+    <div class="set-line" style="margin-top:10px"><span id="histSize"></span><button type="button" class="btn" id="histClear">記録をすべて消す</button></div>
+    <p class="set-note">通信の相手と量を 10 秒ごとにまとめて、この PC の中にだけ保存します。期間を過ぎた記録は自動で消えます。</p>
+  </section>
   <div class="dlg-actions"><button type="button" class="btn primary" id="settingsClose">閉じる</button></div>
+</dialog>
+
+<dialog class="dlg panel" id="histDlg" aria-labelledby="histTitle">
+  <h2 id="histTitle">記録の書き出しと読み込み</h2>
+  <section class="set-row">
+    <h3>書き出す期間</h3>
+    <div class="seg" role="radiogroup" aria-label="書き出す期間">
+      <label><input type="radio" name="histRange" value="hour" checked><span>直近 1 時間</span></label>
+      <label><input type="radio" name="histRange" value="today"><span>今日</span></label>
+      <label><input type="radio" name="histRange" value="all"><span>すべて</span></label>
+      <label><input type="radio" name="histRange" value="sel" id="histRangeSel"><span>選んだ範囲</span></label>
+    </div>
+    <p class="set-note" id="histRangeNote">タイムラインを Shift を押しながらなぞると範囲を選べます。</p>
+  </section>
+  <section class="set-row">
+    <h3>形式</h3>
+    <div class="seg" role="radiogroup" aria-label="形式">
+      <label><input type="radio" name="histFormat" value="json" checked><span>JSON（読み込んで再生できる）</span></label>
+      <label><input type="radio" name="histFormat" value="csv"><span>CSV（Excel で開ける）</span></label>
+    </div>
+    <div class="dlg-actions"><button type="button" class="btn primary" id="histExport">書き出す</button></div>
+  </section>
+  <section class="set-row">
+    <h3>読み込み</h3>
+    <div class="set-line"><span class="set-note" style="margin:0">書き出した JSON を読み込んで再生します。手元の記録には混ぜません。</span><button type="button" class="btn" id="histImport">読み込む</button></div>
+  </section>
+  <div class="dlg-actions"><button type="button" class="btn" id="histClose">閉じる</button></div>
 </dialog>
 
 <div class="fatal" id="fatal" hidden role="alert">

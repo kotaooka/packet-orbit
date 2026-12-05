@@ -133,7 +133,7 @@ export class FlowView {
     const visible = this.filter ? this.flows.filter(this.filter) : this.flows;
     const data = sankeyData(visible, this.dir, 15);
     this.empty.hidden = data.nodes.length > 0;
-    const left = 40, right = Math.max(left + 300, w - 600), top = 132, bottom = hgt - 64;
+    const left = 40, right = Math.max(left + 300, w - 600), top = 132, bottom = hgt - 120;
     let graph = { nodes: [], links: [] };
     if (data.nodes.length) {
       graph = sankey().nodeId(d => d.id).nodeWidth(12).nodePadding(Math.max(6, Math.min(16, (bottom - top) / 40)))

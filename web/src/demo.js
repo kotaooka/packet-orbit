@@ -1,3 +1,5 @@
+import { buildDemoHistory, extentOf, timelineOf, atOf, seriesOf } from './demohistory.js';
+
 export const DEMO_CITIES = [
   { id: 'tokyo', name: '東京', country: '日本', region: '東京都', lat: 35.69, lon: 139.69 },
   { id: 'osaka', name: '大阪', country: '日本', region: '大阪府', lat: 34.69, lon: 135.5 },
@@ -64,6 +66,30 @@ export class DemoSource {
     this.flows = mode === 'empty' ? [] : demoFlows();
     this.tick = 0;
     this.revealed = [];
+    this.historyDays = 7;
+    this.history = mode === 'empty' || mode === 'first-run' ? [] : buildDemoHistory(Date.now(), demoFlows());
+    this.imported = null;
+  }
+
+  historyStore() { return this.imported ?? this.history; }
+
+  historyState() {
+    const { first, last } = extentOf(this.historyStore());
+    return { days: this.historyDays, source: this.imported ? 'file' : 'local', fileName: this.imported ? 'packet-orbit-history-demo.json' : null, sizeBytes: this.history.length * 1400, first, last };
+  }
+
+  onHistory(msg) {
+    const b = this.historyStore();
+    const later = m => setTimeout(() => this.emit(m), 10);
+    switch (msg.action) {
+      case 'timeline': { const { first, last } = extentOf(b); later({ type: 'timeline', source: this.historyState().source, first, last, from: msg.from, to: msg.to, bins: timelineOf(b, msg.from, msg.to, msg.bins) }); break; }
+      case 'at': { const { at, flows } = atOf(b, msg.t); later({ type: 'historyAt', at, t: msg.t, totals: totalsOf(flows), flows }); break; }
+      case 'series': later({ type: 'series', id: msg.id, points: seriesOf(b, msg.id, msg.from, msg.to) }); break;
+      case 'export': if (msg.format === 'json' || msg.format === 'csv') later({ type: 'saved', ok: true, cancelled: false, path: ['C:', 'Users', 'demo', 'Documents', `packet-orbit-history-20261205-0900.${msg.format}`].join(SEP) }); break;
+      case 'import': this.imported = buildDemoHistory(Date.now() - 86400000, demoFlows(), 3600000); this.emitState(); break;
+      case 'close': this.imported = null; this.emitState(); break;
+      case 'clear': this.history = []; this.emitState(); break;
+    }
   }
 
   onMessage(fn) { this.handlers.push(fn); }
@@ -84,7 +110,7 @@ export class DemoSource {
   }
 
   emitState() {
-    this.emit({ type: 'state', version: this.version, theme: this.theme, originId: this.originId, needsOrigin: !this.originId, geo: this.geo, cities: DEMO_CITIES, view: this.view ?? 'globe' });
+    this.emit({ type: 'state', version: this.version, theme: this.theme, originId: this.originId, needsOrigin: !this.originId, geo: this.geo, cities: DEMO_CITIES, view: this.view ?? 'globe', history: this.historyState() });
   }
 
   emitSnapshot() {
@@ -118,6 +144,8 @@ export class DemoSource {
     }
     if (msg.type === 'reveal') this.revealed.push(msg.id);
     if (msg.type === 'setView') { this.view = msg.view; this.emitState(); }
+    if (msg.type === 'setHistory') { this.historyDays = msg.days; this.emitState(); }
+    if (msg.type === 'history') this.onHistory(msg);
     if (msg.type === 'exportNow' && (msg.format === 'csv' || msg.format === 'png')) {
       setTimeout(() => this.emit({ type: 'saved', ok: true, cancelled: false, path: String.raw`C:\Users\demo\Documents\packet-orbit-20261205-090000.` + msg.format }), 30);
     }

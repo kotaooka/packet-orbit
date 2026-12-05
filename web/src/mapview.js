@@ -99,7 +99,7 @@ export class MapView {
   buildProjection() {
     if (!this.w) return;
     const right = this.w > 720 ? this.w - 360 : this.w - 24;
-    this.projection = geoNaturalEarth1().rotate([-(this.origin?.lon ?? 0), 0]).fitExtent([[24, 84], [right, this.h - 48]], { type: 'Sphere' });
+    this.projection = geoNaturalEarth1().rotate([-(this.origin?.lon ?? 0), 0]).fitExtent([[24, 84], [right, this.h - 112]], { type: 'Sphere' });
     this.clampPan();
     this.relayout();
   }

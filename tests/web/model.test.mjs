@@ -154,3 +154,21 @@ test('太陽の真下の位置は春分と夏至の正午で暦どおり、夜�
   assert.equal(isNight(s, 51.5, -0.1), false);
   assert.equal(isNight(j, 35.7, 139.7), false);
 });
+
+test('デモの記録は 10 秒ごとにまとまり、タイムラインの合計が記録の合計と一致する', async () => {
+  const { buildDemoHistory, timelineOf, atOf, seriesOf, extentOf } = await import('../../web/src/demohistory.js');
+  const now = Date.parse('2026-12-05T12:00:05Z');
+  const base = [F({ down: 100, up: 10 }), F({ ip: '2.2.2.2', app: 'steam', appName: 'Steam', exe: 'steam.exe', down: 50, up: 5 })];
+  const b = buildDemoHistory(now, base);
+  assert.equal(b.length, 720);
+  const { first, last } = extentOf(b);
+  assert.equal(last - first, 719 * 10000);
+  const total = b.reduce((s, x) => s + x.flows.reduce((a, f) => a + f.down * 10, 0), 0);
+  const tl = timelineOf(b, first, last + 10000, 100);
+  assert.ok(Math.abs(tl.reduce((s, x) => s + x.down, 0) - total) < 1e-6);
+  const burst = atOf(b, now - 55 * 60000).flows.find(f => f.app === 'steam').down;
+  const calm = atOf(b, now - 20 * 60000).flows.find(f => f.app === 'steam').down;
+  assert.ok(burst > calm * 2);
+  assert.equal(atOf(b, now - 55 * 60000 + 3000).at % 10000, 0);
+  assert.equal(seriesOf(b, 'chrome.exe|1.1.1.1', now - 605000, now).length, 60);
+});
