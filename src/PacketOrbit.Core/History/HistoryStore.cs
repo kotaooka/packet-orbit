@@ -108,6 +108,25 @@ public sealed class HistoryStore : IDisposable
             ("$e", id[..i].ToLowerInvariant()), ("$i", id[(i + 1)..]), ("$a", from.ToUnixTimeSeconds()), ("$b", to.ToUnixTimeSeconds()));
     }
 
+    public IReadOnlyList<HistoryRow> Totals(DateTimeOffset from, DateTimeOffset to, int limit = 5000)
+    {
+        lock (_lock)
+        {
+            if (_disposed) return [];
+            using var cmd = _db.CreateCommand();
+            cmd.CommandText = """
+                SELECT MAX(t), app, app_name, exe, ip, host, kind, country, cc, city, region, lat, lon, asn, as_org, protos, ports, SUM(down) AS d, SUM(up) AS u
+                FROM flows WHERE t >= $a AND t < $b
+                GROUP BY CASE WHEN lower(exe) LIKE '%.exe' THEN substr(lower(exe), 1, length(exe) - 4) ELSE lower(exe) END, ip
+                ORDER BY d + u DESC LIMIT $n
+                """;
+            cmd.Parameters.AddWithValue("$a", from.ToUnixTimeSeconds());
+            cmd.Parameters.AddWithValue("$b", to.ToUnixTimeSeconds());
+            cmd.Parameters.AddWithValue("$n", Math.Max(1, limit));
+            return Read(cmd);
+        }
+    }
+
     public IReadOnlyList<TimelineBin> Timeline(DateTimeOffset from, DateTimeOffset to, int bins)
     {
         var a = from.ToUnixTimeSeconds();
@@ -211,6 +230,13 @@ public sealed class HistoryStore : IDisposable
             using var cmd = _db.CreateCommand();
             cmd.CommandText = $"SELECT {Columns} FROM flows {where}";
             foreach (var (n, v) in args) cmd.Parameters.AddWithValue(n, v);
+            return Read(cmd);
+        }
+    }
+
+    private static List<HistoryRow> Read(SqliteCommand cmd)
+    {
+        {
             using var r = cmd.ExecuteReader();
             var list = new List<HistoryRow>();
             while (r.Read())

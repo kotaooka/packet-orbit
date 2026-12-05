@@ -207,6 +207,16 @@ public sealed class HostController(
                     flows = flows.Take(SnapshotBuilder.MaxFlows),
                 }));
                 break;
+            case "totals":
+                if (store is null || Ms(msg, "from") is not { } tf || Ms(msg, "to") is not { } tt || tt <= tf) return;
+                var sums = store.Totals(tf, tt);
+                var byId = sums.ToDictionary(r => r.Id);
+                send(Messages.ToJson(new
+                {
+                    type = "totals", key = Str(msg, "key"), from = tf.ToUnixTimeMilliseconds(), to = tt.ToUnixTimeMilliseconds(),
+                    flows = HistoryFile.ToFlows(sums).Select(f => f with { Down = 0, Up = 0, TotalDown = byId[f.Id].Down, TotalUp = byId[f.Id].Up }),
+                }));
+                break;
             case "series":
                 if (store is null || Str(msg, "id") is not { } id || Ms(msg, "from") is not { } sf || Ms(msg, "to") is not { } st) return;
                 send(Messages.ToJson(new

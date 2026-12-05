@@ -175,6 +175,22 @@ public sealed class HostServicesTests : IDisposable
     }
 
     [Fact]
+    public async Task 期間の合計を相手ごとに返す()
+    {
+        using var f = new Fixture(_dir, []);
+        f.History.Insert([Row(T0, 1000), Row(T0.AddSeconds(10), 2000), Row(T0.AddSeconds(10), 30, "2.2.2.2")]);
+        var ms = T0.ToUnixTimeMilliseconds();
+        await f.Send($$"""{"type":"history","action":"totals","from":{{ms}},"to":{{ms + 60000}},"key":"k1"}""");
+        var m = f.Last("totals");
+        Assert.Equal("k1", m.GetProperty("key").GetString());
+        var flows = m.GetProperty("flows");
+        Assert.Equal(2, flows.GetArrayLength());
+        Assert.Equal("chrome|1.1.1.1", flows[0].GetProperty("id").GetString());
+        Assert.Equal(3000, flows[0].GetProperty("totalDown").GetInt64());
+        Assert.Equal(30, flows[1].GetProperty("totalDown").GetInt64());
+    }
+
+    [Fact]
     public async Task 書き出す行が多すぎるときは書き出さずに知らせる()
     {
         using var f = new Fixture(_dir, [], maxExportRows: 1);

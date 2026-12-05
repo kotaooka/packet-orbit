@@ -184,6 +184,32 @@ test('アプリ一覧はアプリの数が変わっても高さが変わらず�
   await page.close();
 });
 
+test('ランキングの「期間」は記録から期間の合計を出し、期間を変えると出し直す', async () => {
+  const { page, errors } = await open('static');
+  await page.locator('#rankBtn').click();
+  await page.locator('#rankView').waitFor();
+  assert.equal(await page.locator('#rankPeriod').isVisible(), false);
+  await page.locator('input[name=rankMode][value=period]').check({ force: true });
+  await page.locator('#rankPeriod').waitFor();
+  const last = () => page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'history' && m.action === 'totals').at(-1));
+  const m1 = await last();
+  const now = await page.evaluate(() => Date.now());
+  assert.ok(Math.abs(m1.to - now) < 60000 && Math.abs(m1.to - m1.from - 3600000) < 1000, JSON.stringify(m1));
+  await page.waitForFunction(() => document.querySelectorAll('#rankList .rank-row').length > 0);
+  const vals = await page.locator('#rankList .rt').allInnerTexts();
+  assert.ok(vals.every(v => /B$/.test(v.replace(/\s/g, '')) && !v.includes('/s')), vals.join(','));
+  assert.match(await page.locator('#rankRange').innerText(), /〜/);
+  await page.locator('input[name=rankBy][value=app]').check({ force: true });
+  await page.waitForFunction(() => document.querySelector('#rankList .rank-row')?.dataset.kind === 'app');
+  await page.locator('input[name=rankPeriod][value="7d"]').check({ force: true });
+  const m2 = await last();
+  assert.ok(Math.abs(m2.to - m2.from - 7 * 86400000) < 1000, JSON.stringify(m2));
+  await page.locator('input[name=rankMode][value=now]').check({ force: true });
+  assert.equal(await page.locator('#rankPeriod').isVisible(), false);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('アイコンだけのボタンはすべて説明が出て、役割の違うボタンは形も違い、タイムラインに「いま」が 2 つ並ばない', async () => {
   const { page } = await open('static');
   await page.locator('#timeline').waitFor();

@@ -80,9 +80,17 @@
       <label><input type="radio" name="rankBy" value="app"><span>アプリ</span></label>
     </div>
     <div class="seg sm" role="radiogroup" aria-label="並べ方">
-      <label><input type="radio" name="rankMode" value="now" checked><span>いまの量</span></label>
-      <label><input type="radio" name="rankMode" value="total"><span>通算の量</span></label>
+      <label title="いまの 1 秒あたりの量"><input type="radio" name="rankMode" value="now" checked><span>いまの量</span></label>
+      <label title="アプリを起動してからの合計"><input type="radio" name="rankMode" value="total"><span>通算の量</span></label>
+      <label title="記録から、決めた期間の合計を出します"><input type="radio" name="rankMode" value="period"><span>期間</span></label>
     </div>
+    <div class="seg sm" role="radiogroup" aria-label="期間" id="rankPeriod" hidden>
+      <label><input type="radio" name="rankPeriod" value="1h" checked><span>1 時間</span></label>
+      <label><input type="radio" name="rankPeriod" value="today"><span>今日</span></label>
+      <label><input type="radio" name="rankPeriod" value="7d"><span>7 日</span></label>
+      <label><input type="radio" name="rankPeriod" value="30d"><span>30 日</span></label>
+    </div>
+    <p class="rank-range" id="rankRange" hidden></p>
     <ol class="rank" id="rankList"></ol>
   </div>
   <div class="view" id="countryView" hidden></div>

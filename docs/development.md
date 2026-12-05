@@ -53,8 +53,8 @@ node scripts/build-site.mjs
 
 WebView2 の `postMessage` で JSON を送り合う。型は `src/PacketOrbit.Core/Bridge/Messages.cs`。
 
-- アプリ → 画面：`snapshot`（1 秒ごとの通信の一覧と合計）、`state`（版番号・テーマ・表示・アプリの並べ方・出発点・位置データと記録の状態・都市の一覧）、`timeline`・`historyAt`・`series`（記録の再生）、`procInfo`（実行ファイルと署名）、`saved`・`notice`（保存の結果と知らせ）、`fatal`
-- 画面 → アプリ：`ready`、`setOrigin {id}`、`setTheme {theme}`、`setView {view}`、`setAppSort {sort: rate|name|count}`、`setHistory {days}`、`geo {action: download|decline}`、`openUrl {url}`、`procInfo {id}`、`reveal {id}`、`exportNow {format}`、`history {action: timeline|at|series|export|import|close|clear, ...}`
+- アプリ → 画面：`snapshot`（1 秒ごとの通信の一覧と合計）、`state`（版番号・テーマ・表示・アプリの並べ方・出発点・位置データと記録の状態・都市の一覧）、`timeline`・`historyAt`・`series`（記録の再生）、`totals`（期間の相手ごとの合計）、`procInfo`（実行ファイルと署名）、`saved`・`notice`（保存の結果と知らせ）、`fatal`
+- 画面 → アプリ：`ready`、`setOrigin {id}`、`setTheme {theme}`、`setView {view}`、`setAppSort {sort: rate|name|count}`、`setHistory {days}`、`geo {action: download|decline}`、`openUrl {url}`、`procInfo {id}`、`reveal {id}`、`exportNow {format}`、`history {action: timeline|at|series|totals|export|import|close|clear, ...}`
 - `openUrl` は `HostController.IsAllowedUrl` が許す https の URL（このリポジトリと db-ip.com）だけを既定のブラウザで開く
 
 画面は仮想ホスト `https://app.packet-orbit.localhost/` で読み込み、それ以外へのページの移動は止める。

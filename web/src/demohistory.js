@@ -31,6 +31,20 @@ export function timelineOf(buckets, from, to, bins) {
   return out;
 }
 
+export function periodOf(buckets, from, to) {
+  const map = new Map();
+  for (const b of buckets) {
+    if (b.t < from || b.t >= to) continue;
+    for (const f of b.flows) {
+      const e = map.get(f.id) ?? { ...f, down: 0, up: 0, idle: 0, totalDown: 0, totalUp: 0 };
+      e.totalDown += Math.round(f.down * 10);
+      e.totalUp += Math.round(f.up * 10);
+      map.set(f.id, e);
+    }
+  }
+  return [...map.values()].sort((a, b) => b.totalDown + b.totalUp - (a.totalDown + a.totalUp));
+}
+
 export function atOf(buckets, t) {
   const at = Math.floor(t / BUCKET_MS) * BUCKET_MS;
   const b = buckets.find(x => x.t === at);

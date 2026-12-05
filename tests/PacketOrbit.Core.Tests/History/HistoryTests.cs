@@ -43,6 +43,30 @@ public sealed class HistoryTests : IDisposable
     }
 
     [Fact]
+    public void 期間の通信量を相手ごとに足して多い順に返す()
+    {
+        using var store = new HistoryStore(DbPath);
+        store.Insert([
+            Row(T0.AddSeconds(-10), 9999),
+            Row(T0, 1000, 10) with { Host = null },
+            Row(T0.AddSeconds(10), 500, 0),
+            Row(T0.AddSeconds(10), 3000, 5, ip: "8.8.8.8"),
+            Row(T0.AddSeconds(20), 100, 0) with { Exe = "Chrome.EXE" },
+            Row(T0.AddSeconds(60), 9999),
+        ]);
+        var rows = store.Totals(T0, T0.AddSeconds(60));
+        Assert.Equal(["8.8.8.8", "1.1.1.1"], rows.Select(r => r.Ip));
+        var one = rows[1];
+        Assert.Equal((1600L, 10L), (one.Down, one.Up));
+        Assert.Equal("one.one.one.one", one.Host);
+        Assert.Equal("chrome|1.1.1.1", one.Id);
+        Assert.Equal(T0.AddSeconds(20), one.At);
+        Assert.Single(store.Totals(T0, T0.AddSeconds(60), limit: 1));
+        store.Dispose();
+        Assert.Empty(store.Totals(T0, T0.AddSeconds(60)));
+    }
+
+    [Fact]
     public void 毎秒の量を10秒ごとに相手ごとに足して保存する()
     {
         using var store = new HistoryStore(DbPath);

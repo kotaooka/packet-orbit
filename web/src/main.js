@@ -16,7 +16,7 @@ const mqMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const state = {
   theme: 'system', flows: [], origin: null, filter: null, query: '', selected: null, cities: [], geo: null, needsOrigin: false, version,
-  side: 'legend', appSort: 'rate', rankBy: 'peer', rankMode: 'now', country: null, countries: [], paused: false, pending: null,
+  side: 'legend', appSort: 'rate', rankBy: 'peer', rankMode: 'now', rankPeriod: '1h', period: { key: null, rows: null, from: 0, to: 0 }, country: null, countries: [], paused: false, pending: null,
   series: new SeriesBuffer(60), proc: new Map(), now: Date.now(),
 };
 const { source, host } = connect(version);
@@ -159,6 +159,7 @@ function openSide(kind) {
   state.side = kind;
   $('rankBtn').setAttribute('aria-pressed', String(kind === 'rank'));
   if (kind !== 'country') { state.country = null; each(v => v.highlightCountry(null)); }
+  if (kind === 'rank') requestPeriod();
   renderSide();
 }
 
@@ -178,26 +179,54 @@ function renderSide() {
   if (side === 'country') renderCountry();
 }
 
+function periodRange() {
+  const h = state.history;
+  const end = h?.source === 'local' ? Date.now() : (h?.last ?? Date.now()) + 10000;
+  const day = 86400000;
+  const p = state.rankPeriod;
+  const from = p === 'today' ? new Date(end).setHours(0, 0, 0, 0) : end - (p === '30d' ? 30 * day : p === '7d' ? 7 * day : 3600000);
+  return { from, to: end };
+}
+
+let periodSeq = 0;
+function requestPeriod() {
+  if (state.rankMode !== 'period' || state.side !== 'rank' || !state.history) return;
+  const { from, to } = periodRange();
+  const key = `p${++periodSeq}`;
+  state.period = { key, rows: state.period.rows, from, to };
+  source.send({ type: 'history', action: 'totals', from, to, key });
+}
+setInterval(() => { if (state.history?.source === 'local') requestPeriod(); }, 30000);
+
 function renderRank() {
   const by = state.rankBy, mode = state.rankMode;
-  const rows = ranking(state.flows.filter(predicate), by, mode);
+  const period = mode === 'period';
+  $('rankPeriod').hidden = !period;
+  $('rankRange').hidden = !period || !state.history;
+  if (period) $('rankRange').textContent = `${fmtStamp(state.period.from, false)}〜${fmtStamp(state.period.to, false)} の合計`;
+  if (period && (!state.history || !state.period.rows)) {
+    $('rankList').innerHTML = `<li class="empty-note">${state.history ? '集計しています…' : '記録がありません。設定で記録を有効にすると、期間の合計を出せます。'}</li>`;
+    return;
+  }
+  const rows = ranking((period ? state.period.rows : state.flows).filter(predicate), by, period ? 'total' : mode);
   const theme = resolvedTheme();
   const max = rows[0]?.value || 1;
   $('rankList').innerHTML = rows.length ? rows.map((r, i) => {
     const sub = by === 'peer' ? `${r.flow.appName}・${r.flow.country}` : `${r.count} 件`;
     const c = by === 'country' ? 'var(--accent)' : colorFor(r.flow.app, theme);
-    const val = mode === 'total' ? bytes(r.value) : num(r.value);
+    const val = mode === 'now' ? num(r.value) : bytes(r.value);
     return `<li><button type="button" class="app rank-row" data-kind="${by}" data-key="${h(r.key)}" style="--c:${c}">
       <span class="sw" aria-hidden="true"></span>
       <span class="nm"><span class="no">${i + 1}</span><span class="lb"><span>${h(r.label)}</span><small>${h(sub)}</small></span></span>
       <span class="rt">${val}</span>
       <span class="meter" aria-hidden="true"><i style="width:${Math.max(3, (r.value / max) * 100)}%"></i></span>
     </button></li>`;
-  }).join('') : '<li class="empty-note">まだ通信がありません。</li>';
+  }).join('') : `<li class="empty-note">${period ? 'この期間の記録はありません。' : 'まだ通信がありません。'}</li>`;
 }
 
-document.querySelectorAll('input[name=rankBy], input[name=rankMode]').forEach(r => r.addEventListener('change', () => {
+document.querySelectorAll('input[name=rankBy], input[name=rankMode], input[name=rankPeriod]').forEach(r => r.addEventListener('change', () => {
   state[r.name] = r.value;
+  if (r.name !== 'rankBy') { state.period.rows = null; requestPeriod(); }
   renderRank();
 }));
 
@@ -205,7 +234,7 @@ $('rankList').addEventListener('click', e => {
   const b = e.target.closest('.rank-row');
   if (!b) return;
   const { kind, key } = b.dataset;
-  if (kind === 'peer') { closeSide(); selectFlow(key); }
+  if (kind === 'peer') { if (!state.flows.some(f => f.id === key)) return; closeSide(); selectFlow(key); }
   else if (kind === 'app') { closeSide(); setFilter(key); }
   else {
     const f = state.flows.find(x => x.country === key && x.lat != null);
@@ -943,6 +972,10 @@ source.onMessage(msg => {
     for (const w of tlWaiters.splice(0)) w();
   } else if (msg.type === 'historyAt') {
     onHistoryAt(msg);
+  } else if (msg.type === 'totals') {
+    if (msg.key !== state.period.key) return;
+    state.period.rows = msg.flows;
+    if (state.side === 'rank') renderRank();
   } else if (msg.type === 'series') {
     replay.series.set(msg.id, msg.points);
     if (msg.id === state.selected) updateCard();

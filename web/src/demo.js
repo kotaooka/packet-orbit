@@ -1,4 +1,4 @@
-import { buildDemoHistory, extentOf, timelineOf, atOf, seriesOf } from './demohistory.js';
+import { buildDemoHistory, extentOf, timelineOf, atOf, seriesOf, periodOf } from './demohistory.js';
 
 export const DEMO_CITIES = [
   { id: 'tokyo', name: '東京', country: '日本', region: '東京都', lat: 35.69, lon: 139.69 },
@@ -84,6 +84,7 @@ export class DemoSource {
     switch (msg.action) {
       case 'timeline': { const { first, last } = extentOf(b); later({ type: 'timeline', source: this.historyState().source, first, last, from: msg.from, to: msg.to, bins: timelineOf(b, msg.from, msg.to, msg.bins) }); break; }
       case 'at': { const { at, flows } = atOf(b, msg.t); later({ type: 'historyAt', at, t: msg.t, totals: totalsOf(flows), flows }); break; }
+      case 'totals': later({ type: 'totals', key: msg.key, from: msg.from, to: msg.to, flows: periodOf(b, msg.from, msg.to) }); break;
       case 'series': later({ type: 'series', id: msg.id, points: seriesOf(b, msg.id, msg.from, msg.to) }); break;
       case 'export': if (msg.format === 'json' || msg.format === 'csv') later({ type: 'saved', ok: true, cancelled: false, path: ['C:', 'Users', 'demo', 'Documents', `packet-orbit-history-20261205-0900.${msg.format}`].join(SEP) }); break;
       case 'import': this.imported = buildDemoHistory(Date.now() - 86400000, demoFlows(), 3600000); this.emitState(); break;

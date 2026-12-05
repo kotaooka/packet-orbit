@@ -19,7 +19,7 @@ A Windows app that draws where your PC is talking to, live, as glowing arcs on a
 - Click an arc to see its details. The heading is the peer's host name (like github.com, or the IP address if there is none), followed by the country and city, the current download and upload rates, a graph of the last 60 seconds, the total traffic and how long it has been connected since startup, who runs the peer's network (for example AS15169 Google LLC), and the app's file location and digital signature publisher. "Open location" opens File Explorer, and buttons copy the IP address or host name. Press Esc to close
 - Click land on the globe or map to light up that country's outline and list your traffic with it
 - Search (Ctrl+F): filter arcs by app, host name, IP address, country, city, or network owner
-- Rankings: the top 10 peers, countries, or apps, by current or total traffic
+- Rankings: the top 10 peers, countries, or apps, by current traffic, total traffic since startup, or the total over a period (the last hour, today, 7 days, or 30 days, worked out from the recording)
 - Three views, switched with the 1, 2, and 3 keys: the globe, a world map (drag to move, scroll to zoom up to 8x), and a flow diagram (bands from app to country to peer, as wide as their traffic; switch between download and upload)
 - The night side is darkened and big cities light up (worked out from the sun's position, updated every minute). When a new peer appears, its arc grows and a ripple spreads, and the atmosphere glows brighter with your total traffic
 - Cinema mode (C key): the camera tours your busiest peers, 8 seconds each. Touch the mouse or a key to stop
