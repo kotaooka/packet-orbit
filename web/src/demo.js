@@ -1,14 +1,14 @@
 import { buildDemoHistory, extentOf, timelineOf, atOf, seriesOf, periodOf } from './demohistory.js';
 
 export const DEMO_CITIES = [
-  { id: 'tokyo', name: '東京', country: '日本', region: '東京都', lat: 35.69, lon: 139.69 },
-  { id: 'osaka', name: '大阪', country: '日本', region: '大阪府', lat: 34.69, lon: 135.5 },
-  { id: 'sapporo', name: '札幌', country: '日本', region: '北海道', lat: 43.06, lon: 141.35 },
-  { id: 'fukuoka', name: '福岡', country: '日本', region: '福岡県', lat: 33.59, lon: 130.4 },
-  { id: 'naha', name: '那覇', country: '日本', region: '沖縄県', lat: 26.21, lon: 127.68 },
-  { id: 'seoul', name: 'ソウル', country: '韓国', region: null, lat: 37.57, lon: 126.98 },
-  { id: 'london', name: 'ロンドン', country: 'イギリス', region: null, lat: 51.51, lon: -0.13 },
-  { id: 'newyork', name: 'ニューヨーク', country: 'アメリカ', region: null, lat: 40.71, lon: -74.01 },
+  { id: 'tokyo', name: '東京', country: '日本', region: '東京都', lat: 35.69, lon: 139.69, nameEn: 'Tokyo', countryEn: 'Japan', regionEn: 'Tokyo' },
+  { id: 'osaka', name: '大阪', country: '日本', region: '大阪府', lat: 34.69, lon: 135.5, nameEn: 'Osaka', countryEn: 'Japan', regionEn: 'Osaka' },
+  { id: 'sapporo', name: '札幌', country: '日本', region: '北海道', lat: 43.06, lon: 141.35, nameEn: 'Sapporo', countryEn: 'Japan', regionEn: 'Hokkaido' },
+  { id: 'fukuoka', name: '福岡', country: '日本', region: '福岡県', lat: 33.59, lon: 130.4, nameEn: 'Fukuoka', countryEn: 'Japan', regionEn: 'Fukuoka' },
+  { id: 'naha', name: '那覇', country: '日本', region: '沖縄県', lat: 26.21, lon: 127.68, nameEn: 'Naha', countryEn: 'Japan', regionEn: 'Okinawa' },
+  { id: 'seoul', name: 'ソウル', country: '韓国', region: null, lat: 37.57, lon: 126.98, nameEn: 'Seoul', countryEn: 'South Korea', regionEn: null },
+  { id: 'london', name: 'ロンドン', country: 'イギリス', region: null, lat: 51.51, lon: -0.13, nameEn: 'London', countryEn: 'United Kingdom', regionEn: null },
+  { id: 'newyork', name: 'ニューヨーク', country: 'アメリカ', region: null, lat: 40.71, lon: -74.01, nameEn: 'New York', countryEn: 'United States', regionEn: null },
 ];
 
 const BASE = [
@@ -55,9 +55,16 @@ export function totalsOf(flows) {
 }
 
 export class DemoSource {
-  constructor(mode, version) {
+  constructor(mode, version, opts = {}) {
     this.mode = mode;
     this.version = version;
+    this.language = ['en', 'ja'].includes(opts.lang) ? opts.lang : 'auto';
+    this.uiLang = opts.uiLang ?? 'ja';
+    this.updateMode = opts.update ?? null;
+    this.checkUpdates = true;
+    this.skippedVersion = null;
+    this.update = this.updateMode === 'available' ? this.available() : null;
+    this.opened = [];
     this.sent = [];
     this.handlers = [];
     this.originId = mode === 'first-run' ? null : 'tokyo';
@@ -72,6 +79,10 @@ export class DemoSource {
   }
 
   historyStore() { return this.imported ?? this.history; }
+
+  available() { return { status: 'available', version: '9.9.9', url: 'https://github.com/kotaooka/packet-orbit/releases/tag/v9.9.9', reason: null }; }
+
+  lang() { return this.language === 'auto' ? this.uiLang : this.language; }
 
   historyState() {
     const { first, last } = extentOf(this.historyStore());
@@ -111,7 +122,8 @@ export class DemoSource {
   }
 
   emitState() {
-    this.emit({ type: 'state', version: this.version, theme: this.theme, originId: this.originId, needsOrigin: !this.originId, geo: this.geo, cities: DEMO_CITIES, view: this.view ?? 'globe', appSort: this.appSort ?? 'rate', earth: this.earth ?? 'real', clouds: this.clouds ?? 'bundled', cloudNote: this.cloudNote ?? null, history: this.historyState() });
+    this.emit({ type: 'state', version: this.version, theme: this.theme, originId: this.originId, needsOrigin: !this.originId, geo: this.geo, cities: DEMO_CITIES, view: this.view ?? 'globe', appSort: this.appSort ?? 'rate', earth: this.earth ?? 'real', clouds: this.clouds ?? 'bundled', cloudNote: this.cloudNote ?? null, history: this.historyState(),
+      language: this.language, lang: this.lang(), checkUpdates: this.checkUpdates, skippedVersion: this.skippedVersion, update: this.update });
   }
 
   emitSnapshot() {
@@ -136,6 +148,20 @@ export class DemoSource {
     this.sent.push(msg);
     if (msg.type === 'setOrigin') { this.originId = msg.id; this.emitState(); this.emitSnapshot(); }
     if (msg.type === 'setTheme') { this.theme = msg.theme; this.emitState(); }
+    if (msg.type === 'setLanguage' && ['auto', 'en', 'ja'].includes(msg.language)) { this.language = msg.language; this.emitState(); }
+    if (msg.type === 'setCheckUpdates') { this.checkUpdates = !!msg.on; this.emitState(); }
+    if (msg.type === 'skipUpdate') { this.skippedVersion = msg.version; this.emitState(); }
+    if (msg.type === 'openUrl') this.opened.push(msg.url);
+    if (msg.type === 'checkUpdate') {
+      this.update = { status: 'checking', version: null, url: null, reason: null };
+      this.emitState();
+      setTimeout(() => {
+        this.update = this.updateMode === 'available' ? this.available()
+          : this.updateMode === 'error' ? { status: 'error', version: null, url: null, reason: this.lang() === 'en' ? 'No internet connection, or GitHub is not responding.' : 'インターネットにつながらないか、GitHub が応答しません。' }
+          : { status: 'latest', version: this.version, url: null, reason: null };
+        this.emitState();
+      }, 150);
+    }
     if (msg.type === 'procInfo') {
       const f = this.flows.find(x => x.id === msg.id);
       if (f) setTimeout(() => this.emit({

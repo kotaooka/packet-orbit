@@ -1,3 +1,5 @@
+import { compare } from './i18n.js';
+
 export function fmtRate(b) {
   if (!Number.isFinite(b) || b < 0) b = 0;
   if (b >= 1e6) return [(b / 1e6).toFixed(b >= 1e7 ? 1 : 2), 'MB/s'];
@@ -23,7 +25,7 @@ export function groupByApp(flows, sort = 'rate') {
     g.count++;
     map.set(f.app, g);
   }
-  const byName = (a, b) => a.name.localeCompare(b.name, 'ja') || a.app.localeCompare(b.app);
+  const byName = (a, b) => compare(a.name, b.name) || a.app.localeCompare(b.app);
   const order = sort === 'name' ? byName : sort === 'count' ? (a, b) => b.count - a.count || byName(a, b) : (a, b) => b.rate - a.rate || byName(a, b);
   return [...map.values()].sort(order);
 }

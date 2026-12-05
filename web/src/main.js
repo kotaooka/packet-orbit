@@ -7,8 +7,10 @@ import { fmtRate, distanceKm, escapeHtml as h, groupByApp, normalizeSearch } fro
 import { matchesQuery, ranking, appDetail, SeriesBuffer, sparkPath, fmtBytes, fmtDuration, orgLabel, cardTitle } from './model.js';
 import { loadCountries, countryAt, flowsInCountry } from './countries.js';
 import { startStars } from './stars.js';
+import { t, setLang, getLang, guessLang, localizeFlow, cityName, cityPlace, fmtNumber, fmtStamp as stampOf, fmtClock, onLangChange } from './i18n.js';
 
 const REPO = 'https://github.com/kotaooka/packet-orbit';
+setLang(guessLang());
 const $ = id => document.getElementById(id);
 const version = document.documentElement.dataset.version || '0.0.0';
 const mqDark = matchMedia('(prefers-color-scheme: dark)');
@@ -18,6 +20,7 @@ const state = {
   theme: 'system', flows: [], origin: null, filter: null, query: '', selected: null, cities: [], geo: null, needsOrigin: false, version,
   side: 'legend', appSort: 'rate', earth: null, clouds: null, cloudSrc: null, rankBy: 'peer', rankMode: 'now', rankPeriod: '1h', period: { key: null, rows: null, from: 0, to: 0 }, country: null, countries: [], paused: false, pending: null,
   series: new SeriesBuffer(60), proc: new Map(), now: Date.now(),
+  language: 'auto', checkUpdates: true, skippedVersion: null, update: null, lastShown: null,
 };
 const { source, host } = connect(version);
 
@@ -65,7 +68,7 @@ function applyFilter() {
   const active = state.filter || normalizeSearch(state.query);
   each(v => v.setFilter(active ? predicate : null));
   const q = normalizeSearch(state.query);
-  $('searchCount').textContent = q ? `${state.flows.filter(predicate).length} 件` : '';
+  $('searchCount').textContent = q ? t('search.count', { count: state.flows.filter(predicate).length }) : '';
 }
 
 function bars(rows, value, color) {
@@ -85,18 +88,18 @@ function renderLegend() {
   $('appList').innerHTML = groups.map(g => `
     <li><button type="button" class="app${state.filter === g.app ? ' on' : ''}${state.filter && state.filter !== g.app ? ' off' : ''}" data-app="${h(g.app)}" aria-pressed="${state.filter === g.app}" style="--c:${colorFor(g.app, theme)}">
       <span class="sw" aria-hidden="true"></span>
-      <span class="nm">${h(g.name)}<small>${g.count} 件</small></span>
+      <span class="nm" title="${h(`${g.name} · ${t('conns', { count: g.count })}`)}"><span class="n">${h(g.name)}</span><small>${h(t('conns.short', { count: g.count }))}</small></span>
       <span class="rt">${num(g.rate)}</span>
       <span class="meter" aria-hidden="true"><i style="width:${Math.max(3, Math.sqrt(g.rate / max) * 100)}%"></i></span>
     </button></li>`).join('');
   const priv = state.flows.filter(f => f.kind === 'private').length;
   const unknown = state.flows.filter(f => f.kind === 'unknown').length;
   const notes = [];
-  if (priv) notes.push(`同じネットワークの相手 ${priv} 件は、出発点のまわりの光の輪で表しています。`);
-  if (unknown) notes.push(`場所が分からない相手が ${unknown} 件あります。`);
-  if (state.geo && state.geo.status !== 'ready') notes.push('位置データが無いので、相手の場所は表示されません。設定から取り込めます。');
-  notes.push('アプリをクリックすると、そのアプリの通信だけを表示します。弧や国をクリックすると詳細を表示します。');
-  $('legendNote').textContent = notes.join('');
+  if (priv) notes.push(t('note.private', { count: priv }));
+  if (unknown) notes.push(t('note.unknown', { count: unknown }));
+  if (state.geo && state.geo.status !== 'ready') notes.push(t('note.noGeo'));
+  notes.push(t('note.click'));
+  $('legendNote').textContent = notes.join(t('sentence.sep'));
   if (state.filter && !groups.some(g => g.app === state.filter)) { setFilter(null); return; }
   renderAppDetail();
   renderSide();
@@ -112,11 +115,11 @@ function renderAppDetail() {
   const cm = bars(d.countries, r => r.rate);
   el.style.setProperty('--c', c);
   el.innerHTML = `
-    <h3><span class="sw" aria-hidden="true"></span>${h(d.name)} の詳細</h3>
-    <dl class="mini"><div><dt>接続</dt><dd><b class="num">${d.count}</b> 件</dd></div><div><dt>受信</dt><dd>${num(d.down)}</dd></div><div><dt>送信</dt><dd>${num(d.up)}</dd></div></dl>
-    <h4>国別</h4>
+    <h3><span class="sw" aria-hidden="true"></span>${h(t('app.detail', { name: d.name }))}</h3>
+    <dl class="mini"><div><dt>${h(t('app.conns'))}</dt><dd><b class="num">${d.count}</b>${h(t('app.count'))}</dd></div><div><dt>${h(t('down'))}</dt><dd>${num(d.down)}</dd></div><div><dt>${h(t('up'))}</dt><dd>${num(d.up)}</dd></div></dl>
+    <h4>${h(t('app.byCountry'))}</h4>
     <ul class="bars">${d.countries.slice(0, 6).map((r, i) => `<li><span>${h(r.country)}</span><span>${num(r.rate)}</span>${cm[i]}</li>`).join('')}</ul>
-    <h4>相手（通信量の多い順）</h4>
+    <h4>${h(t('app.peers'))}</h4>
     <ul class="peers">${d.peers.map(f => peerRow(f, theme, f.country)).join('')}</ul>`;
 }
 
@@ -224,16 +227,16 @@ function renderRank() {
   const period = mode === 'period';
   $('rankPeriod').hidden = !period;
   $('rankRange').hidden = !period || !state.history;
-  if (period) $('rankRange').textContent = `${fmtStamp(state.period.from, false)}〜${fmtStamp(state.period.to, false)} の合計`;
+  if (period) $('rankRange').textContent = t('rank.range', { from: fmtStamp(state.period.from, false), to: fmtStamp(state.period.to, false) });
   if (period && (!state.history || !state.period.rows)) {
-    $('rankList').innerHTML = `<li class="empty-note">${state.history ? '集計しています…' : '記録がありません。設定で記録を有効にすると、期間の合計を出せます。'}</li>`;
+    $('rankList').innerHTML = `<li class="empty-note">${h(state.history ? t('rank.busy') : t('rank.noRecord'))}</li>`;
     return;
   }
   const rows = ranking((period ? state.period.rows : state.flows).filter(predicate), by, period ? 'total' : mode);
   const theme = resolvedTheme();
   const max = rows[0]?.value || 1;
   $('rankList').innerHTML = rows.length ? rows.map((r, i) => {
-    const sub = by === 'peer' ? `${r.flow.appName}・${r.flow.country}` : `${r.count} 件`;
+    const sub = by === 'peer' ? [r.flow.appName, r.flow.country].join(t('list.sep')) : t('conns', { count: r.count });
     const c = by === 'country' ? 'var(--accent)' : colorFor(r.flow.app, theme);
     const val = mode === 'now' ? num(r.value) : bytes(r.value);
     return `<li><button type="button" class="app rank-row" data-kind="${by}" data-key="${h(r.key)}" style="--c:${c}">
@@ -242,7 +245,7 @@ function renderRank() {
       <span class="rt">${val}</span>
       <span class="meter" aria-hidden="true"><i style="width:${Math.max(3, (r.value / max) * 100)}%"></i></span>
     </button></li>`;
-  }).join('') : `<li class="empty-note">${period ? 'この期間の記録はありません。' : 'まだ通信がありません。'}</li>`;
+  }).join('') : `<li class="empty-note">${h(period ? t('rank.emptyPeriod') : t('rank.empty'))}</li>`;
 }
 
 document.querySelectorAll('input[name=rankBy], input[name=rankMode], input[name=rankPeriod]').forEach(r => r.addEventListener('change', () => {
@@ -279,13 +282,13 @@ function renderCountry() {
   if (!c) return;
   const flows = c.feature ? flowsInCountry(c.feature, state.flows) : state.flows.filter(f => f.country === c.name && f.kind === 'public');
   flows.sort((a, b) => b.down + b.up - (a.down + a.up));
-  const name = flows[0]?.country || c.name || c.feature?.properties?.name || '国';
+  const name = flows[0]?.country || c.name || c.feature?.properties?.name || t('country');
   const theme = resolvedTheme();
   const total = flows.reduce((s, f) => s + f.down + f.up, 0);
   $('countryView').innerHTML = `
-    <div class="side-head"><h2>${h(name)}</h2><button type="button" class="c-close" data-close>閉じる</button></div>
-    ${flows.length ? `<dl class="mini" style="margin:0 6px 8px"><div><dt>相手</dt><dd><b class="num">${flows.length}</b> 件</dd></div><div><dt>合計</dt><dd>${num(total)}</dd></div></dl>
-    <ul class="peers">${flows.map(f => peerRow(f, theme, f.appName)).join('')}</ul>` : '<p class="empty-note">この国との通信はありません。</p>'}`;
+    <div class="side-head"><h2>${h(name)}</h2><button type="button" class="c-close" data-close>${h(t('close'))}</button></div>
+    ${flows.length ? `<dl class="mini" style="margin:0 6px 8px"><div><dt>${h(t('peers'))}</dt><dd><b class="num">${flows.length}</b></dd></div><div><dt>${h(t('country.total'))}</dt><dd>${num(total)}</dd></div></dl>
+    <ul class="peers">${flows.map(f => peerRow(f, theme, f.appName)).join('')}</ul>` : `<p class="empty-note">${h(t('country.none'))}</p>`}`;
 }
 
 each(v => v.on('country', p => {
@@ -302,7 +305,7 @@ each(v => v.on('country', p => {
 
 const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg>';
 const breakable = s => h(s).replace(/([./-])/g, '$1<wbr>');
-const copyBtn = (key, label) => `<button type="button" class="copy" data-copy="${key}" aria-label="${label}をコピー" title="コピー">${COPY}</button>`;
+const copyBtn = (key, label) => `<button type="button" class="copy" data-copy="${key}" aria-label="${h(t('copy.label', { label }))}" title="${h(t('copy'))}">${COPY}</button>`;
 
 function bytes(b) {
   const [n, u] = fmtBytes(b);
@@ -312,9 +315,7 @@ function bytes(b) {
 function seenText(iso) {
   const t = Date.parse(iso ?? '');
   if (!Number.isFinite(t) || t < Date.UTC(2000, 0, 1)) return null;
-  const d = new Date(t), now = new Date();
-  const hm = d.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  return d.toDateString() === now.toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+  return new Date(t).toDateString() === new Date().toDateString() ? fmtClock(t) : fmtStamp(t);
 }
 
 function currentFlow() {
@@ -325,38 +326,38 @@ function renderCard() {
   const card = $('card');
   const f = currentFlow();
   if (!f) return;
-  const t = cardTitle(f);
+  const ct = cardTitle(f);
   card.style.setProperty('--c', colorFor(f.app, resolvedTheme()));
   card.dataset.id = f.id;
   const org = orgLabel(f);
   card.innerHTML = `
     <div class="c-app"><span class="sw" aria-hidden="true"></span>${h(f.appName)}<small>${h(f.exe)}</small></div>
-    <h2 class="c-title">${breakable(t.title)}</h2>
-    <p class="c-place">${h(t.place)}${t.sub ? `<span>${h(t.sub)}</span>` : ''}</p>
-    <p class="c-ended" hidden>この通信は終わりました</p>
-    <dl class="c-rates"><div><dt>受信</dt><dd data-f="down"></dd></div><div><dt>送信</dt><dd data-f="up"></dd></div></dl>
+    <h2 class="c-title">${breakable(ct.title)}</h2>
+    <p class="c-place">${h(ct.place)}${ct.sub ? `<span>${h(ct.sub)}</span>` : ''}</p>
+    <p class="c-ended" hidden>${h(t('card.ended'))}</p>
+    <dl class="c-rates"><div><dt>${h(t('down'))}</dt><dd data-f="down"></dd></div><div><dt>${h(t('up'))}</dt><dd data-f="up"></dd></div></dl>
     <svg class="spark" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path class="up"></path><path class="down"></path></svg>
-    <div class="spark-legend"><span class="spark-span">直近 60 秒</span><span>実線が受信、点線が送信</span></div>
+    <div class="spark-legend"><span class="spark-span">${h(t('card.last60'))}</span><span>${h(t('card.legend'))}</span></div>
     <dl class="c-sec c-totals">
-      <div><dt>通算の受信</dt><dd data-f="totalDown"></dd></div>
-      <div><dt>通算の送信</dt><dd data-f="totalUp"></dd></div>
-      <div><dt>最初に確認した時刻</dt><dd data-f="seen"></dd></div>
-      <div><dt>つながっている時間</dt><dd data-f="dur"></dd></div>
+      <div><dt>${h(t('card.totalDown'))}</dt><dd data-f="totalDown"></dd></div>
+      <div><dt>${h(t('card.totalUp'))}</dt><dd data-f="totalUp"></dd></div>
+      <div><dt>${h(t('card.seen'))}</dt><dd data-f="seen"></dd></div>
+      <div><dt>${h(t('card.dur'))}</dt><dd data-f="dur"></dd></div>
     </dl>
     <dl class="c-sec">
-      ${f.host ? `<div class="wide"><dt>ホスト名</dt><dd><span>${h(f.host)}</span>${copyBtn('host', 'ホスト名')}</dd></div>` : ''}
-      <div><dt>IP アドレス</dt><dd><span>${h(f.ip)}</span>${copyBtn('ip', 'IP アドレス')}</dd></div>
-      <div><dt>距離</dt><dd data-f="dist"></dd></div>
-      ${org ? `<div class="wide"><dt>運営元</dt><dd><span>${h(org)}</span>${copyBtn('org', '運営元')}</dd></div>` : ''}
-      <div class="wide"><dt>方式</dt><dd>${h(f.protos.join('・'))}　${h(f.ports.slice(0, 4).join('・'))}${f.ports.length > 4 ? ' ほか' : ''} 番</dd></div>
+      ${f.host ? `<div class="wide"><dt>${h(t('card.host'))}</dt><dd><span>${h(f.host)}</span>${copyBtn('host', t('card.host'))}</dd></div>` : ''}
+      <div><dt>${h(t('card.ip'))}</dt><dd><span>${h(f.ip)}</span>${copyBtn('ip', t('card.ip'))}</dd></div>
+      <div><dt>${h(t('card.dist'))}</dt><dd data-f="dist"></dd></div>
+      ${org ? `<div class="wide"><dt>${h(t('card.org'))}</dt><dd><span>${h(org)}</span>${copyBtn('org', t('card.org'))}</dd></div>` : ''}
+      <div class="wide"><dt>${h(t('card.proto'))}</dt><dd>${h(f.protos.join(t('list.sep')))}　${h(t('card.ports', { list: f.ports.slice(0, 4).join(t('list.sep')), more: f.ports.length > 4 ? t('card.more') : '' }))}</dd></div>
     </dl>
     <dl class="c-sec c-proc">
-      <div class="wide"><dt>実行ファイルの場所</dt><dd class="c-path">調べています…</dd></div>
-      <div><dt>プロセス ID</dt><dd class="c-pid num">${f.pid ? f.pid : '—'}</dd></div>
-      <div><dt>デジタル署名</dt><dd class="c-sign">—</dd></div>
+      <div class="wide"><dt>${h(t('card.path'))}</dt><dd class="c-path">${h(t('card.looking'))}</dd></div>
+      <div><dt>${h(t('card.pid'))}</dt><dd class="c-pid num">${f.pid ? f.pid : '—'}</dd></div>
+      <div><dt>${h(t('card.sign'))}</dt><dd class="c-sign">—</dd></div>
     </dl>
-    <div class="c-actions"><button type="button" class="btn c-reveal" hidden>場所を開く</button></div>
-    <button type="button" class="c-close">閉じる</button>`;
+    <div class="c-actions"><button type="button" class="btn c-reveal" hidden>${h(t('card.reveal'))}</button></div>
+    <button type="button" class="c-close">${h(t('close'))}</button>`;
   card.querySelector('.c-close').onclick = () => view.select(null);
   renderProc();
   updateCard();
@@ -376,11 +377,11 @@ function updateCard() {
   const seen = seenText(f.firstSeen);
   set('seen', seen ? `<span class="num">${seen}</span>` : '—');
   set('dur', seen ? h(fmtDuration(state.now - Date.parse(f.firstSeen))) : '—');
-  set('dist', f.lat != null && state.origin && f.kind === 'public' ? `<span class="num">${distanceKm(state.origin, f).toLocaleString('ja-JP')}</span> km` : '—');
+  set('dist', f.lat != null && state.origin && f.kind === 'public' ? `<span class="num">${fmtNumber(distanceKm(state.origin, f))}</span> km` : '—');
   card.querySelector('.c-totals').hidden = replay.on;
   card.querySelector('.c-proc').hidden = replay.on && !state.proc.has(f.id);
   card.querySelector('.c-actions').hidden = replay.on && !state.proc.has(f.id);
-  card.querySelector('.spark-span').textContent = replay.on ? `${fmtStamp(replay.t)} までの 10 分` : '直近 60 秒';
+  card.querySelector('.spark-span').textContent = replay.on ? t('card.until', { time: fmtStamp(replay.t) }) : t('card.last60');
   const pts = replay.on ? (replay.series.get(f.id) ?? []) : state.series.get(f.id);
   const max = Math.max(1, ...pts.map(p => Math.max(p.down, p.up)));
   card.querySelector('.spark path.down').setAttribute('d', sparkPath(pts, 'down', 300, 44, max));
@@ -391,9 +392,9 @@ function renderProc() {
   const card = $('card');
   const p = state.proc.get(state.selected);
   if (!p) return;
-  card.querySelector('.c-path').textContent = p.path ?? '場所を調べられませんでした（権限が足りないなど）';
+  card.querySelector('.c-path').textContent = p.path ?? t('card.noPath');
   card.querySelector('.c-pid').textContent = p.pid ? String(p.pid) : '—';
-  card.querySelector('.c-sign').textContent = p.signature === 'signed' ? (p.signer ?? '署名あり') : p.signature === 'unsigned' ? '署名なし' : p.path ? '署名を確かめられません' : '—';
+  card.querySelector('.c-sign').textContent = p.signature === 'signed' ? (p.signer ?? t('card.signed')) : p.signature === 'unsigned' ? t('card.unsigned') : p.path ? t('card.unverified') : '—';
   card.querySelector('.c-reveal').hidden = !p.path;
 }
 
@@ -405,8 +406,8 @@ $('card').addEventListener('click', async e => {
   if (!b) return;
   const text = { ip: f.ip, host: f.host, org: orgLabel(f) }[b.dataset.copy];
   if (!text) return;
-  try { await navigator.clipboard.writeText(text); notify('コピーしました'); }
-  catch { notify('コピーできませんでした', true); }
+  try { await navigator.clipboard.writeText(text); notify(t('copy.done')); }
+  catch { notify(t('copy.failed'), true); }
 });
 
 let noticeTimer;
@@ -471,13 +472,13 @@ function cineStep() {
     clearTimeout(cinema.fade);
     cinema.fade = setTimeout(() => { if (cinema.on) globe.flyToArc(id, { dist: 4.3, instant: true }); $('stage').classList.remove('fade'); }, 300);
   } else globe.flyToArc(id, { dist: 4.3 });
-  const t = cardTitle(f);
+  const ct = cardTitle(f);
   const c = $('cine');
   c.style.setProperty('--c', colorFor(f.app, resolvedTheme()));
   c.style.setProperty('--cine-ms', `${cinema.ms}ms`);
   c.innerHTML = `<div class="c-app"><span class="sw" aria-hidden="true"></span>${h(f.appName)}</div>
-    <div class="cine-title">${breakable(t.title)}</div>
-    <div class="cine-sub"><span>${h(t.place)}${t.sub ? `・${h(t.sub)}` : ''}</span><span>${num(f.down + f.up)}</span></div>
+    <div class="cine-title">${breakable(ct.title)}</div>
+    <div class="cine-sub"><span>${h(ct.place)}${ct.sub ? `${h(t('list.sep'))}${h(ct.sub)}` : ''}</span><span>${num(f.down + f.up)}</span></div>
     <div class="cine-bar" aria-hidden="true"><i></i></div>`;
   c.hidden = false;
   clearTimeout(cinema.timer);
@@ -488,7 +489,7 @@ function startCinema() {
   if (view !== globe) setView('globe');
   if (state.selected) view.select(null);
   cinema.order = state.flows.filter(f => f.kind === 'public' && f.lat != null && predicate(f) && globe.arcs.get(f.id) && !globe.arcs.get(f.id).local).sort((a, b) => b.down + b.up - (a.down + a.up)).slice(0, 8).map(f => f.id);
-  if (!cinema.order.length) { notify('巡る通信がありません'); return; }
+  if (!cinema.order.length) { notify(t('cine.none')); return; }
   cinema.on = true;
   cinema.i = 0;
   $('cineBtn').setAttribute('aria-pressed', 'true');
@@ -515,9 +516,7 @@ const replay = { on: false, t: 0, playing: false, speed: 60, timer: null, waitin
 const tl = { from: 0, to: 0, bins: [], sel: null, source: 'local' };
 
 function fmtStamp(ms, withSec = true) {
-  const d = new Date(ms);
-  const p = n => String(n).padStart(2, '0');
-  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}${withSec ? `:${p(d.getSeconds())}` : ''}`;
+  return stampOf(ms, withSec);
 }
 
 function onHistoryState(hst) {
@@ -527,7 +526,7 @@ function onHistoryState(hst) {
   $('timeline').hidden = !has;
   document.body.classList.toggle('has-timeline', has);
   $('recTag').hidden = !hst || hst.days <= 0 || hst.source !== 'local';
-  if (hst) $('recTag').title = `通信をこの PC に記録しています（${hst.days} 日分）`;
+  if (hst) $('recTag').title = t('foot.recTitle', { days: hst.days });
   $('fileTag').hidden = hst?.source !== 'file';
   $('fileName').textContent = hst?.fileName ?? '';
   if ($('settings').open) renderHistorySettings();
@@ -590,17 +589,17 @@ function drawTimeline() {
   $('tlEnd').textContent = tl.bins.length ? fmtStamp(Math.min(tl.to, Date.now()), false) : '';
   const track = $('tlTrack');
   track.setAttribute('aria-valuenow', String(Math.round(((replay.on ? replay.t : tl.to) - tl.from) / span * 100)));
-  track.setAttribute('aria-valuetext', replay.on ? fmtStamp(replay.t) : 'いま');
+  track.setAttribute('aria-valuetext', replay.on ? fmtStamp(replay.t) : t('tl.now'));
 }
 new ResizeObserver(() => drawTimeline()).observe($('tlTrack'));
 
 function renderReplayUi() {
   $('replayTag').hidden = !replay.on;
   $('replayTime').textContent = replay.on ? fmtStamp(replay.t) : '';
-  $('tlTime').textContent = replay.on ? fmtStamp(replay.t) : 'いま';
+  $('tlTime').textContent = replay.on ? fmtStamp(replay.t) : t('tl.now');
   $('tlNow').hidden = !replay.on;
   $('tlPlay').setAttribute('aria-pressed', String(replay.playing));
-  $('tlPlay').setAttribute('aria-label', replay.playing ? '停止' : '再生');
+  $('tlPlay').setAttribute('aria-label', replay.playing ? t('tl.stop') : t('tl.play'));
   drawTimeline();
 }
 
@@ -719,7 +718,7 @@ $('tlMenu').addEventListener('click', () => {
   $('histRangeSel').disabled = !tl.sel;
   $('histRangeSel').closest('label').classList.toggle('off', !tl.sel);
   if (!tl.sel && $('histRangeSel').checked) document.querySelector('input[name=histRange][value=hour]').checked = true;
-  $('histRangeNote').textContent = tl.sel ? `選んだ範囲：${fmtStamp(tl.sel[0], false)} 〜 ${fmtStamp(tl.sel[1], false)}` : 'Shift キーを押しながらタイムラインをドラッグすると、範囲を選べます。';
+  $('histRangeNote').textContent = tl.sel ? t('hist.selRange', { from: fmtStamp(tl.sel[0], false), to: fmtStamp(tl.sel[1], false) }) : t('hist.selNote');
   $('histDlg').showModal();
 });
 $('histClose').addEventListener('click', () => $('histDlg').close());
@@ -739,13 +738,13 @@ function renderHistorySettings() {
   const r = document.querySelector(`input[name=histDays][value="${days}"]`);
   if (r) r.checked = true;
   const [n, u] = fmtBytes(h?.sizeBytes ?? 0);
-  $('histSize').textContent = `保存している記録：${n} ${u}`;
+  $('histSize').textContent = t('hist.size', { num: n, unit: u });
   clearConfirm();
 }
 let clearTimer = null;
 function clearConfirm() {
   clearTimeout(clearTimer);
-  $('histClear').textContent = '記録をすべて消す';
+  $('histClear').textContent = t('hist.clear');
   $('histClear').classList.remove('primary');
   $('histClear').dataset.armed = '';
 }
@@ -753,7 +752,7 @@ $('histClear').addEventListener('click', () => {
   const b = $('histClear');
   if (!b.dataset.armed) {
     b.dataset.armed = '1';
-    b.textContent = 'もう一度押すと消します（元に戻せません）';
+    b.textContent = t('hist.clearConfirm');
     b.classList.add('primary');
     clearTimer = setTimeout(clearConfirm, 5000);
     return;
@@ -823,16 +822,22 @@ each(v => v.onFrame(() => {
   leader.classList.toggle('on', p.facing);
 }));
 
+function originLabel() {
+  if (!state.origin) return t('origin.none');
+  const c = state.cities.find(x => x.id === state.origin.id);
+  return c ? cityName(c) : state.origin.name;
+}
+
 function renderOriginButton() {
-  $('originName').textContent = state.origin?.name ?? '未設定';
+  $('originName').textContent = originLabel();
 }
 
 function renderCities(filter = '') {
   const q = normalizeSearch(filter);
-  const list = state.cities.filter(c => !q || [c.name, c.country, c.region, c.id].some(v => v && normalizeSearch(v).includes(q)));
+  const list = state.cities.filter(c => !q || [c.name, c.nameEn, c.country, c.countryEn, c.region, c.regionEn, c.id].some(v => v && normalizeSearch(v).includes(q)));
   $('cityList').innerHTML = list.length
-    ? list.map(c => `<li><button type="button" class="city" data-id="${h(c.id)}" aria-current="${state.origin?.id === c.id}">${h(c.name)}<small>${h(c.region ?? c.country)}</small></button></li>`).join('')
-    : '<li class="city-empty">見つかりません。別の書き方で探してください（例：大阪、ロンドン）。</li>';
+    ? list.map(c => `<li><button type="button" class="city" data-id="${h(c.id)}" aria-current="${state.origin?.id === c.id}">${h(cityName(c))}<small>${h(cityPlace(c))}</small></button></li>`).join('')
+    : `<li class="city-empty">${h(t('origin.notFound'))}</li>`;
 }
 
 function openOrigin() {
@@ -884,23 +889,23 @@ $('geoDlg').addEventListener('cancel', () => source.send({ type: 'geo', action: 
 function geoText(g) {
   if (!g) return '';
   switch (g.status) {
-    case 'ready': return `取り込み済み（${g.updated ?? '日付不明'} 版）`;
-    case 'downloading': return `取り込み中… ${Math.round((g.progress ?? 0) * 100)}%`;
-    case 'declined': return '取り込んでいません。国と都市は表示されません。';
-    case 'error': return `取り込めませんでした：${g.message ?? '原因不明'}`;
-    default: return 'まだ取り込んでいません。国と都市は表示されません。';
+    case 'ready': return t('geo.ready', { date: g.updated ?? t('geo.noDate') });
+    case 'downloading': return t('geo.downloading', { pct: Math.round((g.progress ?? 0) * 100) });
+    case 'declined': return t('geo.declined');
+    case 'error': return t('geo.error', { msg: g.message ?? t('geo.unknownCause') });
+    default: return t('geo.missing');
   }
 }
 
 function renderGeo() {
   const g = state.geo;
   $('geoStatus').textContent = geoText(g);
-  $('geoBtn').textContent = g?.status === 'ready' ? '最新の版に更新する' : '取り込む';
+  $('geoBtn').textContent = g?.status === 'ready' ? t('geo.update') : t('geo.yes');
   $('geoBtn').disabled = g?.status === 'downloading';
   const toast = $('toast');
   if (g?.status === 'downloading' || g?.status === 'error') {
     toast.hidden = false;
-    toast.textContent = g.status === 'error' ? `位置データを取り込めませんでした：${g.message ?? ''}` : `位置データを取り込んでいます… ${Math.round((g.progress ?? 0) * 100)}%`;
+    toast.textContent = g.status === 'error' ? t('geo.toastError', { msg: g.message ?? '' }) : t('geo.toastProgress', { pct: Math.round((g.progress ?? 0) * 100) });
     toast.classList.toggle('err', g.status === 'error');
   } else toast.hidden = true;
 }
@@ -908,12 +913,67 @@ $('geoBtn').addEventListener('click', () => source.send({ type: 'geo', action: '
 
 $('settingsBtn').addEventListener('click', () => {
   document.querySelector(`input[name=theme][value="${state.theme}"]`).checked = true;
-  $('settingsOrigin').textContent = state.origin?.name ?? '未設定';
+  $('settingsOrigin').textContent = originLabel();
+  document.querySelector(`input[name=language][value="${state.language}"]`).checked = true;
   renderGeo();
   renderHistorySettings();
+  renderUpdate();
   $('settings').showModal();
 });
 $('settingsClose').addEventListener('click', () => $('settings').close());
+document.querySelectorAll('input[name=language]').forEach(r => r.addEventListener('change', () => {
+  state.language = r.value;
+  source.send({ type: 'setLanguage', language: r.value });
+}));
+document.querySelectorAll('input[name=checkUpdates]').forEach(r => r.addEventListener('change', () => source.send({ type: 'setCheckUpdates', on: r.value === 'on' })));
+$('updateCheck').addEventListener('click', () => source.send({ type: 'checkUpdate' }));
+$('updateOpen').addEventListener('click', () => { if (state.update?.url) source.send({ type: 'openUrl', url: state.update.url }); });
+$('updateDismiss').addEventListener('click', () => {
+  if (!state.update?.version) return;
+  state.skippedVersion = state.update.version;
+  renderUpdate();
+  source.send({ type: 'skipUpdate', version: state.update.version });
+});
+
+function updateText(u) {
+  switch (u?.status) {
+    case 'checking': return t('update.checking');
+    case 'available': return t('update.available', { version: u.version });
+    case 'latest': return t('update.latest', { version: state.version });
+    case 'error': return t('update.error', { reason: u.reason ?? '' });
+    default: return t('update.idle', { version: state.version });
+  }
+}
+
+function renderUpdate() {
+  const u = state.update;
+  const available = u?.status === 'available' && !!u.version;
+  $('updateTag').hidden = !available || u.version === state.skippedVersion;
+  $('updateText').textContent = available ? t('update.available', { version: u.version }) : '';
+  $('updateStatus').textContent = updateText(u);
+  $('updateCheck').disabled = u?.status === 'checking';
+  $('updateLinkRow').hidden = !available;
+  if (available && u.url) $('updateLink').href = u.url;
+  const r = document.querySelector(`input[name=checkUpdates][value="${state.checkUpdates === false ? 'off' : 'on'}"]`);
+  if (r) r.checked = true;
+}
+
+function relocalize() {
+  renderOriginButton();
+  if ($('originDlg').open) renderCities($('citySearch').value);
+  if ($('settings').open) { $('settingsOrigin').textContent = originLabel(); renderHistorySettings(); }
+  renderGeo();
+  renderUpdate();
+  renderReplayUi();
+  views.flow.relabel?.();
+  if (state.history) $('recTag').title = t('foot.recTitle', { days: state.history.days });
+  if (state.period.rows) state.period.rows = state.period.rows.map(localizeFlow);
+  if (state.lastShown) applySnapshot(state.lastShown);
+  else renderLegend();
+  if (state.selected) renderCard();
+}
+onLangChange(relocalize);
+
 document.querySelectorAll('input[name=theme]').forEach(r => r.addEventListener('change', () => {
   state.theme = r.value;
   source.send({ type: 'setTheme', theme: r.value });
@@ -951,23 +1011,32 @@ document.addEventListener('keydown', e => {
 });
 
 function applySnapshot(msg) {
-  state.flows = msg.flows;
+  state.lastShown = msg;
+  state.flows = msg.flows.map(localizeFlow);
   state.now = Date.parse(msg.at ?? '') || Date.now();
   if (msg.origin && msg.origin.id !== state.origin?.id) { state.origin = msg.origin; each(v => v.setOrigin(msg.origin)); renderOriginButton(); }
   renderTotals(msg.totals);
-  each(v => v.update(msg.flows));
+  each(v => v.update(state.flows));
   applyFilter();
   renderLegend();
   if (state.selected) updateCard();
-  $('empty').hidden = msg.flows.length > 0 || !state.origin;
+  $('empty').hidden = state.flows.length > 0 || !state.origin;
 }
 
 source.onMessage(msg => {
   if (msg.type === 'state') {
     state.version = msg.version || state.version;
     $('ver').textContent = `v${state.version}`;
+    state.language = msg.language || state.language;
+    state.checkUpdates = msg.checkUpdates !== false;
+    state.skippedVersion = msg.skippedVersion ?? null;
+    state.update = msg.update ?? null;
+    if (msg.lang) setLang(msg.lang);
+    if ($('settings').open) document.querySelector(`input[name=language][value="${state.language}"]`).checked = true;
+    renderUpdate();
     if (msg.theme && msg.theme !== state.theme) { state.theme = msg.theme; applyTheme(); }
     state.cities = msg.cities || state.cities;
+    renderOriginButton();
     if (msg.view && msg.view !== state.view) setView(msg.view, false);
     if (msg.appSort && msg.appSort !== state.appSort) setAppSort(msg.appSort, false);
     if (msg.earth && msg.earth !== state.earth) setEarth(msg.earth, false);
@@ -1002,7 +1071,7 @@ source.onMessage(msg => {
     onHistoryAt(msg);
   } else if (msg.type === 'totals') {
     if (msg.key !== state.period.key) return;
-    state.period.rows = msg.flows;
+    state.period.rows = msg.flows.map(localizeFlow);
     if (state.side === 'rank') renderRank();
   } else if (msg.type === 'series') {
     replay.series.set(msg.id, msg.points);
@@ -1011,7 +1080,7 @@ source.onMessage(msg => {
     state.proc.set(msg.id, msg);
     if (msg.id === state.selected) renderProc();
   } else if (msg.type === 'saved') {
-    if (msg.ok) notify(`保存しました：${msg.path}`, false, 5000);
+    if (msg.ok) notify(t('saved', { path: msg.path }), false, 5000);
   } else if (msg.type === 'notice') {
     notify(msg.message, true, 6000);
   } else if (msg.type === 'fatal') {

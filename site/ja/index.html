@@ -90,7 +90,7 @@
     <h2 id="privTitle" class="reveal">通信の情報は、PC の外に出しません。</h2>
     <div class="grid3">
       <article class="point reveal"><h3>調べるのは PC の中だけ</h3><p>相手の国と都市は、PC に取り込んだ位置データの中から探します。どのアドレスと通信したかを、どこかに問い合わせることはありません。</p></article>
-      <article class="point reveal"><h3>既定では外への接続は 1 つだけ</h3><p>既定の設定で packet-orbit 自身が外へつなぐのは、位置データ（約 60 MB）と運営元のデータ（約 5 MB）を download.db-ip.com から取り込むときだけです。取り込むかどうかは最初に確かめます。設定で「昨日の実際の雲」を選ぶと、NASA（gibs.earthdata.nasa.gov）から衛星画像を 1 日 1 枚取得します。</p></article>
+      <article class="point reveal"><h3>既定では外への接続は 2 つだけ</h3><p>既定の設定で packet-orbit 自身が外へつなぐのは 2 か所だけです。位置データ（約 60 MB）と運営元のデータ（約 5 MB）を取り込む download.db-ip.com（取り込むかどうかは最初に確かめます）と、起動時に新しい版を確かめる api.github.com（切ることもできます）。どちらにも通信の情報は送りません。設定で「昨日の実際の雲」を選ぶと、NASA（gibs.earthdata.nasa.gov）から衛星画像を 1 日 1 枚取得します。</p></article>
       <article class="point reveal"><h3>記録は PC の中だけ</h3><p>通信の記録は PC の中にだけ保存し（既定で 7 日分。記録しない設定もあります）、期間を過ぎると自動で消えます。解析のための情報は送りません。ソースコードはすべて公開しています。</p></article>
     </div>
   </div>
@@ -140,7 +140,7 @@
     </div>
     <div class="reqs reveal">
       <h3>動かす環境</h3>
-      <ul><li>Windows 11（64 ビット）</li><li>管理者として実行できること（起動時に確認が出ます）</li><li>Microsoft Edge WebView2 ランタイム（Windows 11 には入っています）</li></ul>
+      <ul><li>Windows 11（64 ビット）</li><li>管理者として実行できること（起動時に確認が出ます）</li><li>Microsoft Edge WebView2 ランタイム（Windows 11 には入っています）</li><li>画面は英語と日本語（Windows の表示言語に合わせます。設定で選ぶこともできます）</li></ul>
       <h3>「Windows によって PC が保護されました」と出たら</h3>
       <ol><li>「詳細情報」を押す</li><li>アプリ名が packet-orbit.exe であることを確かめて「実行」を押す</li></ol>
       <p class="note">署名のない個人のアプリなので、この確認が出ます。中身はすべて GitHub で読めます。</p>

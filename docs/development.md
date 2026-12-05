@@ -7,7 +7,7 @@
 | `src/PacketOrbit.Core/` | Windows に依存しない部分（net9.0）。IP の分類、通信量の集計、アプリ名、DNS の記録、位置データと運営元（ASN）の読み取りと取得（`Geo/`）、通信の記録（`History/`：SQLite への保存・期間での削除・JSON の読み書き）、CSV の書き出し（`Export/`）、プロセスの実行ファイルと署名（`Win/ProcessInfo`）、設定、都市の一覧、画面とのメッセージ、画面からのメッセージの処理（`App/HostController`）、位置データの状態（`App/GeoService`）、デモ用のデータ（`App/DemoTraffic`） |
 | `src/PacketOrbit/` | WPF のアプリ本体（net9.0-windows）。WebView2 の窓、ETW の受け取り（`EtwCapture`）、起動時の管理者の確認 |
 | `tests/PacketOrbit.Core.Tests/` | Core の単体テスト（xUnit） |
-| `web/` | アプリの画面（three.js）。`web/src/main.js` が入口。見方は `globe.js`（地球儀）・`mapview.js`（世界地図）・`flowview.js`（流れの図、d3-sankey）の 3 つで、同じ形のメソッドを持つ。検索・ランキング・カードの文言などの計算は `model.js`、国の判定は `countries.js`、太陽の位置と夜側は `sun.js`。WebView2 の外で開くとデモ用のデータで動く（`?demo=live|static|empty|first-run|nogeo`）。デモの記録は `demohistory.js` が 2 時間分を作る |
+| `web/` | アプリの画面（three.js）。`web/src/main.js` が入口。見方は `globe.js`（地球儀）・`mapview.js`（世界地図）・`flowview.js`（流れの図、d3-sankey）の 3 つで、同じ形のメソッドを持つ。検索・ランキング・カードの文言などの計算は `model.js`、国の判定は `countries.js`、太陽の位置と夜側は `sun.js`。WebView2 の外で開くとデモ用のデータで動く（`?demo=live|static|empty|first-run|nogeo`）。デモの記録は `demohistory.js` が 2 時間分を作る。画面の文言は `i18n.js` の表（日本語と英語の組）にまとめ、HTML は `data-i18n` などの属性で引く。デモでは `&lang=en|ja`（言語の設定）・`&ui=en|ja`（Windows の表示言語の代わり）・`&update=available|error`（更新の確認の結果）も付けられる |
 | `site/` | 紹介サイト。英語の `index.html`（既定）と日本語の `ja/index.html`。`web/src/` の地球儀を共有している。カードの文言は `site/src/site.js` で `<html lang>` に合わせて切り替える |
 | `tests/web/` | 画面の自動テスト（node:test＋Playwright） |
 | `scripts/` | ビルド（`build-web.mjs`・`build-site.mjs`）、スクリーンショットと録画（`shoot-app.mjs`・`shoot-site.mjs`）、アイコン（`make-icon.mjs`）、検査（`check-web.mjs`・`check-leaks.py`） |

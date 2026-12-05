@@ -69,7 +69,8 @@ body {
 .app.off { opacity: .38; }
 .app .sw { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
 .app .nm { font-weight: 600; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; min-width: 0; }
-.app .nm small { font-weight: 400; color: var(--ink-2); font-size: 11px; }
+.app .nm small { font-weight: 400; color: var(--ink-2); font-size: 11px; flex: none; }
+.app .nm .n { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .app .rt { font-size: 15px; }
 .app .meter { grid-column: 2 / 4; height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .app .meter i { display: block; height: 100%; background: var(--c); border-radius: 2px; transition: width 600ms cubic-bezier(.2,0,0,1); }
@@ -342,6 +343,15 @@ body.ready { opacity: 1; }
 .tag.file #fileName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; min-width: 0; }
 .tag.file button { margin-left: 6px; border: 0; border-radius: 999px; padding: 1px 10px; background: var(--hover); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
 .tag.file button:focus-visible { outline: 2px solid var(--focus); }
+.tag.update { display: inline-flex; align-items: center; padding: 0; background: var(--accent); color: var(--accent-ink); overflow: hidden; }
+.tag.update button { display: inline-flex; align-items: center; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 28px; }
+.update-open { gap: 8px; padding: 4px 6px 4px 12px; }
+.update-open i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); }
+.update-open span { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.update-x { justify-content: center; width: 28px; padding: 0; border-left: 1px solid color-mix(in srgb, currentColor 22%, transparent) !important; }
+.update-x svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.tag.update button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.tag.update button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -3px; }
 .rec { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11px; color: var(--ink-2); background: var(--panel); border: 1px solid var(--panel-line); }
 .rec i { width: 7px; height: 7px; border-radius: 50%; background: #FF5D7A; box-shadow: 0 0 8px #FF5D7A; }
 

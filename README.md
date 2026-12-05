@@ -8,8 +8,6 @@ A Windows app that draws where your PC is talking to, live, as glowing arcs on a
 
 ![packet-orbit in motion: arcs of light in each app's color reach from Tokyo to places around the globe, and the list on the right shows the traffic per app](docs/images/demo.webp)
 
-> The app's screens are in Japanese. This README and the website are available in English and Japanese.
-
 ## Features
 
 - Draws an arc of light from your home city (chosen on first run) to each peer's location, updated every second
@@ -31,6 +29,8 @@ A Windows app that draws where your PC is talking to, live, as glowing arcs on a
 - Peers on your home or office network are shown as a ring of light around your city
 - Light and dark themes (follow Windows, or pick one). If Windows' "Animation effects" is off, ripples and other motion are toned down
 - Drag or use the arrow keys to spin the globe, and scroll to zoom
+- English and Japanese screens. By default the app follows Windows' display language (Japanese if Windows is in Japanese, English otherwise); you can pick one in settings ("Language"). Dates and numbers follow the language, and country names are shown in that language
+- Update check: at startup the app checks GitHub for a newer version, and if there is one, shows "vX.Y.Z is available" below the top bar. Click it to open the release page in your browser, or press × to stop being told about that version. You can also press "Check now" in settings, or turn off the check at startup. The app never downloads or installs updates by itself
 
 ## Requirements
 
@@ -66,9 +66,10 @@ If you start it without administrator rights, it shows the Windows prompt at sta
 |---|---|---|---|
 | Download the location database (about 60 MB gzipped) | `download.db-ip.com` | To find the country and city of each peer's IP address | When you choose to download it on first run, when you press "Download / Update" in settings, and at startup 30 days after the last download |
 | Download the network owner database (about 5 MB gzipped) | `download.db-ip.com` | To find the organization (AS) that owns each peer's IP address | Right after the location database is downloaded |
+| Check for a newer version (the latest release's information) | `api.github.com` | To tell you when a new version is out | At startup (unless "Check at startup" is turned off in settings) and when you press "Check now". Only an HTTP request with the User-Agent `packet-orbit` is sent: not your version number and nothing about your traffic |
 | Download yesterday's satellite image of the whole Earth (a 2048×1024 JPEG, about 0.5 MB) | `gibs.earthdata.nasa.gov` | To show yesterday's real clouds | Only when "Yesterday's real clouds" is chosen in settings: at startup and once a day (before 6:00 UTC, the image from two days ago, since yesterday's is not complete yet). If it fails, the last downloaded image or the bundled clouds are used and the reason is shown in settings. Nothing about your traffic is sent |
 
-- With the default settings, only the location databases are downloaded. packet-orbit itself connects nowhere else. It never sends or looks up your peers' IP addresses, your traffic, or your recordings anywhere. Locations and network owners are looked up in the databases on your PC. There is no analytics or advertising
+- With the default settings, packet-orbit downloads only the location databases and checks GitHub for a new version. It connects nowhere else. It never sends or looks up your peers' IP addresses, your traffic, or your recordings anywhere. Locations and network owners are looked up in the databases on your PC. There is no analytics or advertising
 - It works without the location database too. In that case it draws no arcs and shows only the list and the traffic
 - WebView2, which displays the screens (the same engine as Microsoft Edge), may connect to Microsoft's servers on its own according to Microsoft's settings (for example, to check for updates). packet-orbit does not control that traffic. SmartScreen reputation checks for the screens are turned off
 - The "GitHub" and "DB-IP" links on the screen open in your default browser
