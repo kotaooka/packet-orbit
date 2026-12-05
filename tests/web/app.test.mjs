@@ -120,6 +120,19 @@ test('設定でテーマを変えると setTheme が送られ画面に反映さ�
   await page.close();
 });
 
+test('設定に運営元のデータと部品のライセンスを表示する', async () => {
+  const { page } = await open('static');
+  await page.locator('#settingsBtn').click();
+  await page.locator('#settings[open]').waitFor();
+  const text = await page.locator('#settings').innerText();
+  for (const s of ['IP to ASN Lite', 'CC BY 4.0', 'three.js', 'd3-sankey', 'BSD-3-Clause', 'Natural Earth', 'SQLite']) assert.ok(text.includes(s), s);
+  const geo = await page.locator('#geoDlg').evaluate(d => d.textContent);
+  assert.match(geo, /運営元のデータ（約 5 MB）/);
+  const lic = await (await fetch(`${base}licenses.txt`)).text();
+  for (const s of ['d3-sankey 0.12.3', 'd3-array 2.12.1', 'd3-array 3.2.5', 'three 0.187.0', 'Mike Bostock', 'SIL OPEN FONT LICENSE']) assert.ok(lic.includes(s), s);
+  await page.close();
+});
+
 test('最小の窓（960×600）で凡例とカードが重ならない', async () => {
   const { page } = await open('static', { viewport: { width: 960, height: 600 } });
   await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));

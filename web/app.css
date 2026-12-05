@@ -357,3 +357,5 @@ body.has-timeline .legend { max-height: calc(100vh - 76px - 112px); }
 body.has-timeline .notice { bottom: 108px; }
 .seg { flex-wrap: wrap; }
 @media (max-width: 1100px) { .tl-speed span { padding: 4px 8px; } .tl-time { min-width: 96px; font-size: 12px; } }
+.lic{margin:0;padding-left:1.2em}
+.lic li{margin:2px 0}

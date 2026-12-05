@@ -13,11 +13,20 @@ PC がいま世界のどこと通信しているかを、アプリごとの色�
 - 出発点の都市（初回に選ぶ）から、通信相手の場所まで光の弧を描きます。1 秒ごとに更新します
 - 弧の色はアプリごとに違います（Chrome は紫、Steam は金、Discord は桃色など）
 - 通信量が多い相手ほど弧が太く明るくなり、弧の上を流れる光の粒が速くなります。通信が止まった相手の弧は 10 秒かけて消えます
-- 右の一覧でアプリを押すと、そのアプリの弧だけを表示します。もう一度押すと戻ります
-- 弧を押すと、国と都市・相手の名前（github.com など）・IP アドレス・方式（TCP／UDP）と番号・距離・いまの受信と送信の量を表示します。Esc で閉じます
+- 右の一覧でアプリをクリックすると、そのアプリの弧だけを表示し、その下に相手の一覧（通信量の多い順）と国ごとの量を出します。もう一度クリックすると戻ります
+- 弧をクリックすると詳細を表示します。見出しは相手のホスト名（github.com など。無ければ IP アドレス）で、その下に国と都市、いまの受信と送信の量、直近 60 秒の折れ線、起動してからの通算の量とつながっている時間、相手の運営元（例：AS15169 Google LLC）、実行ファイルの場所とデジタル署名の発行元を出します。「場所を開く」でエクスプローラーが開き、IP アドレスやホスト名はボタンでコピーできます。Esc で閉じます
+- 地球儀や地図の陸をクリックすると、その国の輪郭が光り、その国との通信の一覧を出します
+- 検索（Ctrl＋F）：アプリ名・ホスト名・IP アドレス・国・都市・運営元で弧を絞り込みます
+- ランキング：相手・国・アプリの上位 10 を、いまの量か通算の量の順で出します
+- 3 つの表示を 1・2・3 のキーで切り替えられます。地球儀、世界地図（ドラッグで動かし、ホイールで 8 倍まで拡大）、流れの図（アプリ → 国 → 相手の帯の太さで通信量を表す図。受信と送信を切り替え）
+- 夜側を暗くし、大都市の明かりを灯します（太陽の位置から計算し、1 分ごとに動きます）。新しい相手が現れると弧が伸びて波紋が広がり、合計の通信量に合わせて大気の光が強くなります
+- シネマモード（C キー）：通信量の多い相手を 8 秒ずつ、カメラが順に巡ります。マウスやキーを触ると止まります
+- 一時停止（Space）：画面の更新を止めます。止めている間も通信量は数え続け、再開すると最新の状態に戻ります
+- 書き出し：いまの接続の一覧を CSV（Excel で開けます）で、いまの画面を PNG で保存できます
+- 通信の記録と再生：通信を 10 秒ごとにまとめて PC の中に記録し（既定で 7 日分）、画面の下のタイムラインで過去の時刻を選ぶと、その時刻の通信をどの表示でも再生します（1・10・60・600 倍速）。記録は JSON か CSV で書き出せます。書き出した JSON は読み込んで再生できます（手元の記録には混ぜません）
 - 家庭や職場の同じネットワークの相手は、出発点のまわりの光の輪で表します
-- ライト・ダークのテーマ（Windows の設定に合わせるか、どちらかに固定）
-- 地球儀はドラッグで回せます。ホイールで近づけます。矢印キーでも回せます
+- ライト・ダークのテーマ（Windows の設定に合わせるか、どちらかに固定）。Windows の「アニメーション効果」をオフにしていると、波紋などの動きを控えます
+- 地球儀はドラッグか矢印キーで回し、ホイールで拡大・縮小できます
 
 ## 動かす環境
 
@@ -27,12 +36,12 @@ PC がいま世界のどこと通信しているかを、アプリごとの色�
 
 ## インストールと起動
 
-1. [Releases](https://github.com/kotaooka/packet-orbit/releases/latest) から `packet-orbit-vX.Y.Z-win-x64.zip` を落とします
+1. [Releases](https://github.com/kotaooka/packet-orbit/releases/latest) から `packet-orbit-vX.Y.Z-win-x64.zip` をダウンロードします
 2. 好きな場所に展開します（`packet-orbit.exe` は、同じフォルダーにある `wwwroot`・`amd64` と DLL と一緒に置いたままにしてください）
 3. `packet-orbit.exe` を開きます。「このアプリがデバイスに変更を加えることを許可しますか？」と出たら「はい」を選びます
 4. 初回は出発点の都市を選びます。続けて、位置データを取り込むかを聞かれます（下の「外部への接続」）
 
-インストーラーはありません。やめるときは、展開したフォルダーと `%LOCALAPPDATA%\packet-orbit`（設定と位置データ）を消してください。
+インストーラーはありません。使うのをやめるときは、展開したフォルダーと `%LOCALAPPDATA%\packet-orbit`（設定と位置データ）を消してください。
 
 ### 「Windows によって PC が保護されました」と出たら
 
@@ -52,29 +61,33 @@ PC がいま世界のどこと通信しているかを、アプリごとの色�
 | 何を | どこに | なぜ | いつ |
 |---|---|---|---|
 | 位置データのファイル（gzip で約 60 MB）を取得する | `download.db-ip.com` | 通信相手の IP アドレスから国と都市を調べるため | 初回に確認して「取り込む」を選んだとき、設定で「取り込む／更新する」を押したとき、前回の取り込みから 30 日たった起動時 |
+| 運営元のデータのファイル（gzip で約 5 MB）を取得する | `download.db-ip.com` | 通信相手の IP アドレスの持ち主の組織名（AS）を調べるため | 位置データを取り込むときに続けて |
 
-- これ以外に packet-orbit 自身が外へつなぐことはありません。通信相手の IP アドレスや通信量を、どこかに送ったり問い合わせたりはしません。解析や広告のための送信もありません
+- これ以外に packet-orbit 自身が外へつなぐことはありません。通信相手の IP アドレスや通信量、通信の記録を、どこかに送ったり問い合わせたりはしません。場所と運営元は PC の中のデータで調べます。解析や広告のための送信もありません
 - 位置データを取り込まなくても使えます。その場合、弧は描かず、一覧と通信量だけを表示します
-- 画面の表示に使う WebView2（Microsoft Edge と同じしくみ）は、Microsoft の設定に従って独自に Microsoft のサーバーへつなぐことがあります（更新の確認など）。packet-orbit からはこの通信を制御していません。SmartScreen による画面の評価の確認は止めています
+- 画面の表示に使う WebView2（Microsoft Edge と同じしくみ）は、Microsoft の設定に従って独自に Microsoft のサーバーへつなぐことがあります（更新の確認など）。packet-orbit からはこの通信を制御していません。画面に対する SmartScreen の評価チェックはオフにしています
 - 画面の「GitHub」「DB-IP」のリンクは、既定のブラウザで開きます
 
 ## 保存するもの
 
-`%LOCALAPPDATA%\packet-orbit\` に次を置きます。通信の記録（履歴）は保存しません。
+`%LOCALAPPDATA%\packet-orbit\` に次を置きます。
 
 | ファイル | 中身 |
 |---|---|
-| `settings.json` | 出発点の都市、テーマ、ウィンドウの位置と大きさ、位置データを取り込んだ日、取り込まないを選んだか |
+| `settings.json` | 出発点の都市、テーマ、表示（地球儀・地図・流れの図）、記録を残す期間、ウィンドウの位置と大きさ、位置データを取り込んだ日、取り込まないを選んだかどうか |
 | `geo\dbip-city-lite-YYYY-MM.mmdb` | 位置データ（約 125 MB）。新しい版を取り込むと古い版は消します |
+| `geo\dbip-asn-lite-YYYY-MM.mmdb` | 運営元のデータ（約 10 MB）。新しい版を取り込むと古い版は消します |
+| `history\history.db` | 通信の記録（SQLite）。10 秒ごと・相手ごとに、時刻・アプリ・実行ファイル・IP アドレス・ホスト名・国・都市・運営元・方式・ポート・受信と送信のバイト数を残します。設定で選んだ期間（記録しない／1 日／7 日／30 日、既定は 7 日）を過ぎたものは、起動時と 1 時間ごとに消します。設定の「記録をすべて消す」で空にできます |
 | `webview2\` | 画面の表示に使う WebView2 の作業用フォルダー |
 
 ## 制限
 
 - 位置はおおよそです。DB-IP の無料版は都市の精度が高くなく、大手のサービス（Google・Cloudflare など世界中に同じアドレスで置かれているもの）は、実際につないでいる場所とは違う国に表示されることがあります
 - 相手の名前は、Windows がその相手の名前を調べたときの記録から拾います。アプリが独自に名前を調べた場合（DNS over HTTPS など）や、packet-orbit を起動する前に調べた場合は、名前が出ず IP アドレスを表示します
-- 表示するのは通信量の多い順に 120 件までです（上の合計はすべての通信の量です）
+- 表示するのは通信量の多い順に 120 件までです（上の合計はすべての通信の量です）。流れの図の相手は 15 件までで、残りは「ほか N 件」にまとめます
+- 実行ファイルの場所と署名は、権限の都合で調べられないプロセスがあります（その場合は「調べられませんでした」と出ます）。署名は失効の確認をせず、PC にある情報だけで確かめます
 - VPN を使っていると、多くの通信が VPN のサーバーへの 1 本の弧として表示されます
-- 通信を止める・遮断する機能、過去の通信の記録と再生、見慣れない通信の警告はありません
+- 通信を止める・遮断する機能、見慣れない通信の警告はありません
 - 同時に 2 つは起動できません（2 つ目は案内を出して終わります）
 - Windows 10 では確かめていません。Mac・Linux には対応していません
 
@@ -94,11 +107,12 @@ dotnet run --project src/PacketOrbit
 
 packet-orbit は [MIT License](LICENSE) です。
 
-使っているデータと部品：
+使っているデータと部品（ライセンスの全文は、アプリのフォルダーの `wwwroot\licenses.txt` にあります）：
 
-- IP の位置データ：[IP Geolocation by DB-IP](https://db-ip.com)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。アプリの画面の下と設定にも表示しています
+- IP の位置データと運営元のデータ：[IP Geolocation by DB-IP](https://db-ip.com)（IP to City Lite・IP to ASN Lite、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。アプリの画面の下と設定にも表示しています
 - [three.js](https://threejs.org/)（MIT）
 - 地図の輪郭：[Natural Earth](https://www.naturalearthdata.com/)（パブリックドメイン）を [world-atlas](https://github.com/topojson/world-atlas)（ISC）で変換したもの
-- [d3-geo](https://github.com/d3/d3-geo)・[topojson-client](https://github.com/topojson/topojson-client)（ISC）
+- [d3-geo](https://github.com/d3/d3-geo)・[topojson-client](https://github.com/topojson/topojson-client)・d3-array 3・internmap（ISC）
+- [d3-sankey](https://github.com/d3/d3-sankey)・d3-shape・d3-path・d3-array 2（BSD-3-Clause）。流れの図の配置に使っています。アプリの設定にも表示しています
 - 書体：[Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New)・[Outfit](https://fonts.google.com/specimen/Outfit)（SIL Open Font License 1.1、[Fontsource](https://fontsource.org/) 経由で同梱）
-- [Microsoft.Diagnostics.Tracing.TraceEvent](https://github.com/microsoft/perfview)（MIT）、[Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2)（Microsoft のライセンス）、[MaxMind.Db](https://github.com/maxmind/MaxMind-DB-Reader-dotnet)（Apache 2.0）
+- [Microsoft.Diagnostics.Tracing.TraceEvent](https://github.com/microsoft/perfview)（MIT）、[Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2)（Microsoft のライセンス）、[MaxMind.Db](https://github.com/maxmind/MaxMind-DB-Reader-dotnet)（Apache 2.0）、[Microsoft.Data.Sqlite](https://github.com/dotnet/efcore)（MIT）、[SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw)（Apache 2.0）、[SQLite](https://sqlite.org/)（パブリックドメイン）

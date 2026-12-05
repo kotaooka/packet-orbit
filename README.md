@@ -15,11 +15,20 @@ A Windows app that draws where your PC is talking to, live, as glowing arcs on a
 - Draws an arc of light from your home city (chosen on first run) to each peer's location, updated every second
 - Each app has its own color (Chrome is violet, Steam is gold, Discord is pink, and so on)
 - The more data a peer sends, the thicker and brighter its arc and the faster the particles flow along it. Arcs of peers that go quiet fade out over 10 seconds
-- Click an app in the list on the right to show only that app's arcs. Click it again to show everything
-- Click an arc to see the country and city, the peer's name (like github.com), IP address, protocol (TCP/UDP) and port, distance, and the current download and upload rates. Press Esc to close
+- Click an app in the list on the right to show only that app's arcs, with its peers (busiest first) and its traffic per country below. Click it again to show everything
+- Click an arc to see its details. The heading is the peer's host name (like github.com, or the IP address if there is none), followed by the country and city, the current download and upload rates, a graph of the last 60 seconds, the total traffic and how long it has been connected since startup, who runs the peer's network (for example AS15169 Google LLC), and the app's file location and digital signature publisher. "Open location" opens File Explorer, and buttons copy the IP address or host name. Press Esc to close
+- Click land on the globe or map to light up that country's outline and list your traffic with it
+- Search (Ctrl+F): filter arcs by app, host name, IP address, country, city, or network owner
+- Rankings: the top 10 peers, countries, or apps, by current or total traffic
+- Three views, switched with the 1, 2, and 3 keys: the globe, a world map (drag to move, scroll to zoom up to 8x), and a flow diagram (bands from app to country to peer, as wide as their traffic; switch between download and upload)
+- The night side is darkened and big cities light up (worked out from the sun's position, updated every minute). When a new peer appears, its arc grows and a ripple spreads, and the atmosphere glows brighter with your total traffic
+- Cinema mode (C key): the camera tours your busiest peers, 8 seconds each. Touch the mouse or a key to stop
+- Pause (Space): freezes the screen. The app keeps counting while paused, and resuming jumps to the latest state
+- Export: save the current connections as CSV (opens in Excel) or the current screen as PNG
+- Record and replay: traffic is recorded on your PC in 10-second steps (7 days by default). Pick a past time on the timeline at the bottom to replay it in any view (1x, 10x, 60x, or 600x). Recordings can be exported as JSON or CSV, and an exported JSON file can be opened and replayed (it is not mixed into your own recording)
 - Peers on your home or office network are shown as a ring of light around your city
-- Light and dark themes (follow Windows, or pick one)
-- Drag to spin the globe, scroll to zoom, or use the arrow keys
+- Light and dark themes (follow Windows, or pick one). If Windows' "Animation effects" is off, ripples and other motion are toned down
+- Drag or use the arrow keys to spin the globe, and scroll to zoom
 
 ## Requirements
 
@@ -54,29 +63,33 @@ If you start it without administrator rights, it shows the Windows prompt at sta
 | What | Where | Why | When |
 |---|---|---|---|
 | Download the location database (about 60 MB gzipped) | `download.db-ip.com` | To find the country and city of each peer's IP address | When you choose to download it on first run, when you press "Download / Update" in settings, and at startup 30 days after the last download |
+| Download the network owner database (about 5 MB gzipped) | `download.db-ip.com` | To find the organization (AS) that owns each peer's IP address | Right after the location database is downloaded |
 
-- packet-orbit itself connects nowhere else. It never sends or looks up your peers' IP addresses or traffic anywhere. There is no analytics or advertising
+- packet-orbit itself connects nowhere else. It never sends or looks up your peers' IP addresses, your traffic, or your recordings anywhere. Locations and network owners are looked up in the databases on your PC. There is no analytics or advertising
 - It works without the location database too. In that case it draws no arcs and shows only the list and the traffic
 - WebView2, which displays the screens (the same engine as Microsoft Edge), may connect to Microsoft's servers on its own according to Microsoft's settings (for example, to check for updates). packet-orbit does not control that traffic. SmartScreen reputation checks for the screens are turned off
 - The "GitHub" and "DB-IP" links on the screen open in your default browser
 
 ## Files it stores
 
-It stores the following in `%LOCALAPPDATA%\packet-orbit\`. It never saves a log of your traffic.
+It stores the following in `%LOCALAPPDATA%\packet-orbit\`.
 
 | File | Contents |
 |---|---|
-| `settings.json` | Home city, theme, window position and size, when the location database was downloaded, and whether you declined it |
+| `settings.json` | Home city, theme, view (globe, map, or flow diagram), how long to keep recordings, window position and size, when the location database was downloaded, and whether you declined it |
 | `geo\dbip-city-lite-YYYY-MM.mmdb` | The location database (about 125 MB). The old version is deleted when a new one is downloaded |
+| `geo\dbip-asn-lite-YYYY-MM.mmdb` | The network owner database (about 10 MB). The old version is deleted when a new one is downloaded |
+| `history\history.db` | The traffic recording (SQLite). For every 10 seconds and every peer, it keeps the time, app, executable, IP address, host name, country, city, network owner, protocol, port, and bytes downloaded and uploaded. Records older than the period chosen in settings (don't record, 1 day, 7 days, or 30 days; 7 days by default) are deleted at startup and every hour. "Delete all recordings" in settings empties it |
 | `webview2\` | WebView2's working folder for displaying the screens |
 
 ## Limitations
 
 - Locations are approximate. The free DB-IP database is not very precise at the city level, and large services (Google, Cloudflare, and others that use the same addresses worldwide) may appear in a different country from the place you actually connect to
 - Peer names come from Windows' record of the names it looked up. If an app looks names up itself (such as DNS over HTTPS), or the lookup happened before packet-orbit started, the IP address is shown instead
-- It shows up to 120 peers, busiest first (the totals at the top include all traffic)
+- It shows up to 120 peers, busiest first (the totals at the top include all traffic). The flow diagram shows up to 15 peers and groups the rest
+- For some processes, the file location and signature cannot be read because of permissions (the card says so). Signatures are checked only with what is on your PC, without checking for revocation
 - With a VPN, most traffic appears as a single arc to the VPN server
-- It cannot stop or block traffic, record and replay past traffic, or warn about unusual connections
+- It cannot stop or block traffic, or warn about unusual connections
 - Only one copy can run at a time (a second copy explains this and exits)
 - Not tested on Windows 10. Mac and Linux are not supported
 
@@ -96,11 +109,12 @@ Without administrator rights, `dotnet run --project src/PacketOrbit -- --demo` r
 
 packet-orbit is under the [MIT License](LICENSE).
 
-Data and components it uses:
+Data and components it uses (the full license texts are in `wwwroot\licenses.txt` in the app's folder):
 
-- IP location data: [IP Geolocation by DB-IP](https://db-ip.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Also shown at the bottom of the app's screen and in settings
+- IP location and network owner data: [IP Geolocation by DB-IP](https://db-ip.com) (IP to City Lite and IP to ASN Lite, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Also shown at the bottom of the app's screen and in settings
 - [three.js](https://threejs.org/) (MIT)
 - Map outlines: [Natural Earth](https://www.naturalearthdata.com/) (public domain), converted by [world-atlas](https://github.com/topojson/world-atlas) (ISC)
-- [d3-geo](https://github.com/d3/d3-geo), [topojson-client](https://github.com/topojson/topojson-client) (ISC)
+- [d3-geo](https://github.com/d3/d3-geo), [topojson-client](https://github.com/topojson/topojson-client), d3-array 3, internmap (ISC)
+- [d3-sankey](https://github.com/d3/d3-sankey), d3-shape, d3-path, d3-array 2 (BSD-3-Clause), used to lay out the flow diagram. Also shown in the app's settings
 - Fonts: [Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New), [Outfit](https://fonts.google.com/specimen/Outfit) (SIL Open Font License 1.1, bundled via [Fontsource](https://fontsource.org/))
-- [Microsoft.Diagnostics.Tracing.TraceEvent](https://github.com/microsoft/perfview) (MIT), [Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2) (Microsoft license), [MaxMind.Db](https://github.com/maxmind/MaxMind-DB-Reader-dotnet) (Apache 2.0)
+- [Microsoft.Diagnostics.Tracing.TraceEvent](https://github.com/microsoft/perfview) (MIT), [Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2) (Microsoft license), [MaxMind.Db](https://github.com/maxmind/MaxMind-DB-Reader-dotnet) (Apache 2.0), [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) (MIT), [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) (Apache 2.0), [SQLite](https://sqlite.org/) (public domain)

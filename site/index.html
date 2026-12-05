@@ -26,7 +26,7 @@
 <header class="nav">
   <a class="logo" href="#top"><img src="./assets/icon.svg" alt="" width="28" height="28">packet-orbit</a>
   <nav aria-label="On this page">
-    <a href="#see">What you see</a><a href="#privacy">Privacy</a><a href="#how">How it works</a><a href="#download">Download</a>
+    <a href="#see">What you see</a><a href="#more">Features</a><a href="#privacy">Privacy</a><a href="#how">How it works</a><a href="#download">Download</a>
     <a href="https://github.com/kotaooka/packet-orbit">GitHub</a>
     <a class="lang" href="./ja/" hreflang="ja" lang="ja">日本語</a>
   </nav>
@@ -68,7 +68,7 @@
   <article class="step panel" data-step="detail">
     <p class="step-no">03</p>
     <h3>Click an arc to see who it is</h3>
-    <p>Country and city, the peer's name (like github.com), IP address, protocol and port, distance from you, and the current download and upload rates. Check any connection that catches your eye, right there.</p>
+    <p>The peer's host name (like github.com), country and city, IP address, protocol and port, the current download and upload rates, and which app on your PC is talking. Check any connection that catches your eye, right there.</p>
   </article>
   <div class="card panel" id="card" hidden aria-live="polite"></div>
 </section>
@@ -78,8 +78,8 @@
     <h2 id="privTitle" class="reveal">Nothing about your traffic leaves your PC.</h2>
     <div class="grid3">
       <article class="point reveal"><h3>Looked up on your PC</h3><p>Countries and cities come from a location database stored on your PC. packet-orbit never asks any online service about the addresses you talk to.</p></article>
-      <article class="point reveal"><h3>One outside connection</h3><p>The only connection packet-orbit makes itself is to download the location database (about 60 MB) from download.db-ip.com. It asks you first.</p></article>
-      <article class="point reveal"><h3>No logs kept</h3><p>It only shows what is happening now. It writes no history to disk and sends no analytics. All of the source code is public.</p></article>
+      <article class="point reveal"><h3>One outside connection</h3><p>The only connection packet-orbit makes itself is to download the location database (about 60 MB) and the network owner database (about 5 MB) from download.db-ip.com. It asks you first.</p></article>
+      <article class="point reveal"><h3>Recordings stay on your PC</h3><p>Its traffic recording is kept only on your PC (7 days by default, or turn it off) and old records are deleted automatically. It sends no analytics. All of the source code is public.</p></article>
     </div>
   </div>
 </section>
@@ -89,13 +89,27 @@
     <h2 id="howTitle" class="reveal">How it works</h2>
     <ol class="flow reveal">
       <li><span class="n">1</span><h3>Windows network events</h3><p>It reads Windows' own event tracing (ETW) to learn how many bytes each app exchanged with each peer. That is why it runs as administrator.</p></li>
-      <li><span class="n">2</span><h3>A location database on your PC</h3><p>Each peer's IP address is turned into a country and city with DB-IP's free database. Peer names come from Windows' record of the names it looked up.</p></li>
-      <li><span class="n">3</span><h3>Drawn on the globe</h3><p>Every second it totals the traffic per app and peer, and draws an arc of light from your city to each peer.</p></li>
+      <li><span class="n">2</span><h3>A location database on your PC</h3><p>Each peer's IP address is turned into a country, city, and network owner with DB-IP's free databases. Peer names come from Windows' record of the names it looked up.</p></li>
+      <li><span class="n">3</span><h3>Drawn on the globe</h3><p>Every second it totals the traffic per app and peer, and draws an arc of light from your city to each peer. Every 10 seconds it also saves a summary to the recording on your PC.</p></li>
     </ol>
   </div>
 </section>
 
-<section class="sheet" id="screens" aria-labelledby="shotTitle">
+<section class="sheet" id="more" aria-labelledby="moreTitle">
+  <div class="wrap">
+    <h2 id="moreTitle" class="reveal">More to explore</h2>
+    <div class="grid3">
+      <article class="point reveal"><h3>Three views</h3><p>Switch between the globe, a world map, and a flow diagram (bands from app to country to peer, as wide as their traffic) with the 1, 2, and 3 keys.</p></article>
+      <article class="point reveal"><h3>Replay the past</h3><p>Traffic is recorded on your PC in 10-second steps (7 days by default). Pick a time on the timeline to replay it, and export it as JSON or CSV.</p></article>
+      <article class="point reveal"><h3>Every detail of a connection</h3><p>The host name up top, then the country and city, a 60-second graph, total traffic, who runs the network, and the app's file location and signature.</p></article>
+      <article class="point reveal"><h3>Search and rankings</h3><p>Filter arcs by app, host, IP, country, or network owner (Ctrl+F), rank the busiest peers, countries, and apps, or click a country to list its traffic.</p></article>
+      <article class="point reveal"><h3>Day and night</h3><p>The night side darkens and city lights come on, following the real sun. New peers grow their arc and send out a ripple.</p></article>
+      <article class="point reveal"><h3>Cinema mode</h3><p>Press C and the camera tours your busiest peers, 8 seconds each. Pause the screen with Space, and save it as PNG or the connections as CSV.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="sheet alt" id="screens" aria-labelledby="shotTitle">
   <div class="wrap">
     <h2 id="shotTitle" class="reveal">The app</h2>
     <figure class="shot reveal">
@@ -105,7 +119,7 @@
   </div>
 </section>
 
-<section class="sheet alt" id="download" aria-labelledby="dlTitle">
+<section class="sheet" id="download" aria-labelledby="dlTitle">
   <div class="wrap dl">
     <div class="reveal">
       <h2 id="dlTitle">Download</h2>
@@ -126,7 +140,7 @@
 <footer class="foot">
   <div class="wrap">
     <p class="foot-top"><img src="./assets/icon.svg" alt="" width="22" height="22"> packet-orbit <span class="ver">v__VERSION__</span> · <a href="https://github.com/kotaooka/packet-orbit">GitHub</a> · MIT License</p>
-    <p class="credits">IP location data: <a href="https://db-ip.com">IP Geolocation by DB-IP</a> (CC BY 4.0). Globe rendering: three.js (MIT). Map outlines: Natural Earth / world-atlas (public domain, ISC). d3-geo, topojson-client (ISC). Fonts: Zen Kaku Gothic New, Outfit (SIL Open Font License 1.1).</p>
+    <p class="credits">IP location and network owner data: <a href="https://db-ip.com">IP Geolocation by DB-IP</a> (CC BY 4.0). Globe rendering: three.js (MIT). Map outlines: Natural Earth / world-atlas (public domain, ISC). d3-geo, topojson-client (ISC). d3-sankey (BSD-3-Clause). Fonts: Zen Kaku Gothic New, Outfit (SIL Open Font License 1.1).</p>
   </div>
 </footer>
 </body>

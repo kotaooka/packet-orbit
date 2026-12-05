@@ -35,6 +35,19 @@ export async function buildBundle(entry, outFile, minify = true) {
   await build({ entryPoints: [join(root, entry)], bundle: true, format: 'esm', target: 'es2022', minify, outfile: outFile, legalComments: 'linked', logLevel: 'warning' });
 }
 
+const LICENSED = ['three', 'd3-geo', 'd3-array', 'internmap', 'topojson-client', 'world-atlas', 'd3-sankey', 'd3-shape', 'd3-path', 'd3-sankey/node_modules/d3-array', 'd3-sankey/node_modules/internmap', '@fontsource/zen-kaku-gothic-new', '@fontsource/outfit'];
+
+export async function buildLicenses(outFile) {
+  let text = '';
+  for (const p of LICENSED) {
+    const dir = join(root, 'node_modules', p);
+    const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'));
+    const body = (await readFile(join(dir, 'LICENSE'), 'utf8')).replace(/\r\n/g, '\n').trim();
+    text += `${'='.repeat(72)}\n${pkg.name} ${pkg.version} (${pkg.license})\n${'='.repeat(72)}\n\n${body}\n\n`;
+  }
+  await writeFile(outFile, text);
+}
+
 export async function buildWeb(outDir = join(root, 'dist/web')) {
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
@@ -43,6 +56,7 @@ export async function buildWeb(outDir = join(root, 'dist/web')) {
   await copyFile(join(root, 'node_modules/world-atlas/land-110m.json'), join(outDir, 'land.json'));
   await copyFile(join(root, 'node_modules/world-atlas/countries-110m.json'), join(outDir, 'countries.json'));
   await buildFonts(outDir);
+  await buildLicenses(join(outDir, 'licenses.txt'));
   await copyFile(join(root, 'web/app.css'), join(outDir, 'app.css'));
   const html = (await readFile(join(root, 'web/index.html'), 'utf8')).replaceAll('__VERSION__', version);
   await writeFile(join(outDir, 'index.html'), html);
