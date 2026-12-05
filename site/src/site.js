@@ -20,7 +20,7 @@ const num = b => { const [n, u] = fmtRate(b); return `<b class="num">${n}</b><sp
 document.documentElement.dataset.theme = theme();
 startStars(theme, () => mqMotion.matches);
 
-const globe = new Globe($('globe'), { landUrl: new URL('./land.json', import.meta.url).href, theme: theme(), reducedMotion: mqMotion.matches, viewOffsetX: -0.2, interactive: mqWide.matches, zoom: false });
+const globe = new Globe($('globe'), { landUrl: new URL('./land.json', import.meta.url).href, theme: theme(), reducedMotion: mqMotion.matches, viewOffsetX: -0.2, interactive: mqWide.matches, zoom: false, earth: 'real', clouds: 'bundled', assetBase: new URL('./assets/earth/', import.meta.url).href });
 const source = new DemoSource(mqMotion.matches ? 'static' : 'live', document.documentElement.dataset.version);
 let flows = [];
 let origin = null;
@@ -153,6 +153,21 @@ new IntersectionObserver(([e]) => {
   if (!mqMotion.matches) video.play().catch(() => {});
 }, { rootMargin: '200px 0px' }).observe(video);
 video.controls = mqMotion.matches;
+
+const copyBtn = $('copyLink');
+let copyTimer;
+copyBtn.addEventListener('click', async () => {
+  const url = document.querySelector('link[rel=canonical]').href;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: document.title, url }); } catch { }
+    return;
+  }
+  let ok = true;
+  try { await navigator.clipboard.writeText(url); } catch { ok = false; }
+  $('copyStatus').textContent = ok ? copyBtn.dataset.done : copyBtn.dataset.fail;
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { $('copyStatus').textContent = ''; }, 3000);
+});
 
 window.__site = { globe, source, activate };
 document.body.classList.add('ready');

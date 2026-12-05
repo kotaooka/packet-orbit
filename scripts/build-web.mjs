@@ -45,7 +45,21 @@ export async function buildLicenses(outFile) {
     const body = (await readFile(join(dir, 'LICENSE'), 'utf8')).replace(/\r\n/g, '\n').trim();
     text += `${'='.repeat(72)}\n${pkg.name} ${pkg.version} (${pkg.license})\n${'='.repeat(72)}\n\n${body}\n\n`;
   }
+  text += `${'='.repeat(72)}
+Satellite imagery (wwwroot/assets/earth)
+${'='.repeat(72)}
+
+Blue Marble and Black Marble: NASA Earth Observatory.
+VIIRS Corrected Reflectance: NASA EOSDIS Global Imagery Browse Services (GIBS).
+NASA imagery is not copyrighted in the United States and may be used with credit to NASA.
+`;
   await writeFile(outFile, text);
+}
+
+export async function copyEarth(outDir, small = false) {
+  const dir = join(outDir, 'assets/earth');
+  await mkdir(dir, { recursive: true });
+  for (const f of ['day.jpg', 'night.jpg', 'clouds.jpg']) await copyFile(join(root, 'web/assets/earth', small ? 'small' : '', f), join(dir, f));
 }
 
 export async function buildWeb(outDir = join(root, 'dist/web')) {
@@ -56,6 +70,7 @@ export async function buildWeb(outDir = join(root, 'dist/web')) {
   await copyFile(join(root, 'node_modules/world-atlas/land-110m.json'), join(outDir, 'land.json'));
   await copyFile(join(root, 'node_modules/world-atlas/countries-110m.json'), join(outDir, 'countries.json'));
   await buildFonts(outDir);
+  await copyEarth(outDir);
   await buildLicenses(join(outDir, 'licenses.txt'));
   await copyFile(join(root, 'web/app.css'), join(outDir, 'app.css'));
   const html = (await readFile(join(root, 'web/index.html'), 'utf8')).replaceAll('__VERSION__', version);

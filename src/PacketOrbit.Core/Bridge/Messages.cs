@@ -28,9 +28,14 @@ public sealed record GeoStatusDto(string Status, string? Updated, double? Progre
 public sealed record HistoryStateDto(int Days, string Source, string? FileName, long SizeBytes, long? First, long? Last);
 
 public sealed record StateMessage(string Version, string Theme, string? OriginId, bool NeedsOrigin, GeoStatusDto Geo, IReadOnlyList<CityDto> Cities,
-    string View = "globe", HistoryStateDto? History = null, string AppSort = "rate")
+    string View = "globe", HistoryStateDto? History = null, string AppSort = "rate", string Earth = "real", string Clouds = "bundled", string? CloudNote = null)
 {
     public string Type => "state";
+}
+
+public sealed record CloudsMessage(string? Src, string? Date)
+{
+    public string Type => "clouds";
 }
 
 public sealed record FatalMessage(string Message)

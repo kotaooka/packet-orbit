@@ -110,3 +110,60 @@ test('スマホの幅では、本文が地球儀に重なる間は地球儀を�
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+function jpegSize(buf) {
+  for (let i = 2; i < buf.length;) {
+    const marker = buf[i + 1], len = buf.readUInt16BE(i + 2);
+    if (marker >= 0xC0 && marker <= 0xC2) return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+    i += 2 + len;
+  }
+  return null;
+}
+
+for (const l of LANGS) {
+  test(`${l.lang} のページに、SNS で共有したときのカードの情報がある`, async () => {
+    const { page } = await open({ width: 1280, height: 800 }, l.path);
+    const meta = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('meta[property^="og:"], meta[name^="twitter:"]')].map(m => [m.getAttribute('property') || m.name, m.content])));
+    const pageUrl = `https://kotaooka.github.io/packet-orbit/${l.path}`;
+    assert.equal(meta['og:url'], pageUrl);
+    const file = l.lang === 'en' ? 'og.jpg' : 'og-ja.jpg';
+    assert.equal(meta['og:image'], `https://kotaooka.github.io/packet-orbit/assets/${file}`);
+    assert.equal(meta['og:image:width'], '1200');
+    assert.equal(meta['og:image:height'], '630');
+    assert.equal(meta['og:locale'], l.lang === 'en' ? 'en_US' : 'ja_JP');
+    assert.equal(meta['twitter:card'], 'summary_large_image');
+    assert.equal(meta['twitter:image'], meta['og:image']);
+    for (const k of ['og:title', 'og:description', 'og:image:alt', 'twitter:title', 'twitter:description', 'og:site_name']) assert.ok(meta[k]?.length > 5, k);
+    assert.ok(/[ぁ-んァ-ン]/.test(meta['og:description']) === (l.lang === 'ja'), 'ことばが合っている');
+    assert.deepEqual(jpegSize(await readFile(join(out, 'assets', file))), { width: 1200, height: 630 });
+    await page.close();
+  });
+
+  test(`${l.lang} のページの「リンクをコピー」で、そのページの URL がクリップボードに入る`, async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await ctx.newPage();
+    await page.goto(base + l.path);
+    await page.waitForFunction(() => window.__site && document.body.classList.contains('ready'));
+    const btn = page.locator('#copyLink');
+    const label = await btn.textContent();
+    await btn.click();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `https://kotaooka.github.io/packet-orbit/${l.path}`);
+    assert.notEqual(await page.locator('#copyStatus').textContent(), '');
+    assert.equal(await btn.textContent(), label);
+    await ctx.close();
+  });
+}
+
+test('スマホでは「リンクをコピー」で端末の共有メニューを開く', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => { window.__shared = []; navigator.share = async d => { window.__shared.push(d); }; });
+  await page.goto(base + 'ja/');
+  await page.waitForFunction(() => window.__site && document.body.classList.contains('ready'));
+  await page.locator('#copyLink').scrollIntoViewIfNeeded();
+  await page.locator('#copyLink').tap();
+  const shared = await page.evaluate(() => window.__shared);
+  assert.equal(shared.length, 1);
+  assert.equal(shared[0].url, 'https://kotaooka.github.io/packet-orbit/ja/');
+  await ctx.close();
+});

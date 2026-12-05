@@ -161,6 +161,21 @@
     </div>
   </section>
   <section class="set-row">
+    <h3>地球の見た目</h3>
+    <div class="seg" role="radiogroup" aria-label="地球の見た目">
+      <label><input type="radio" name="earth" value="real"><span>写実</span></label>
+      <label><input type="radio" name="earth" value="art"><span>イラスト</span></label>
+    </div>
+    <h3 class="set-sub">雲</h3>
+    <div class="seg" role="radiogroup" aria-label="雲">
+      <label><input type="radio" name="clouds" value="bundled"><span>同梱の雲</span></label>
+      <label><input type="radio" name="clouds" value="live"><span>昨日の実際の雲</span></label>
+      <label><input type="radio" name="clouds" value="off"><span>出さない</span></label>
+    </div>
+    <p class="set-note" id="cloudNote" hidden></p>
+    <p class="set-note">写実の地球は NASA の衛星画像（Blue Marble・Black Marble）です。雲は写実のときだけ出ます。「昨日の実際の雲」を選ぶと、NASA GIBS（gibs.earthdata.nasa.gov）から前日の衛星画像を 1 日 1 回取得します。通信の情報は送りません。</p>
+  </section>
+  <section class="set-row">
     <h3>位置データ</h3>
     <div class="set-line"><span id="geoStatus"></span><button type="button" class="btn" id="geoBtn">取り込む</button></div>
     <p class="set-note">IP アドレスの位置データと運営元のデータは、<a href="https://db-ip.com" data-external>DB-IP.com</a> の IP to City Lite と IP to ASN Lite（CC BY 4.0）を使っています。月に一度、新しい版を取り込みます。位置はおおよそで、大手のサービスは実際とは違う国に表示されることがあります。</p>
@@ -181,6 +196,7 @@
     <ul class="set-note lic">
       <li>three.js（MIT）</li>
       <li>地図の輪郭：Natural Earth（パブリックドメイン）、world-atlas（ISC）</li>
+      <li>衛星画像：NASA Earth Observatory（Blue Marble・Black Marble）、NASA EOSDIS GIBS（VIIRS）</li>
       <li>d3-geo・topojson-client・d3-array 3・internmap（ISC）</li>
       <li>d3-sankey・d3-shape・d3-path・d3-array 2（BSD-3-Clause）Copyright Mike Bostock</li>
       <li>書体：Zen Kaku Gothic New・Outfit（SIL Open Font License 1.1）</li>

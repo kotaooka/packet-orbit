@@ -15,6 +15,7 @@ public sealed class HostServices
     public Func<Task<byte[]?>>? CapturePng { get; init; }
     public Func<string?>? PickHistoryFile { get; init; }
     public HistoryStore? History { get; init; }
+    public Func<string?> CloudNote { get; init; } = () => null;
     public long MaxImportBytes { get; init; } = 512L * 1024 * 1024;
     public long MaxExportRows { get; init; } = 1_000_000;
 }

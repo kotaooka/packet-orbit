@@ -9,7 +9,7 @@ import { buildWeb } from '../../scripts/build-web.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = join(root, 'dist/web-test');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain', '.jpg': 'image/jpeg' };
 let server, base, browser;
 
 before(async () => {
@@ -741,5 +741,168 @@ test('設定で記録の期間を選ぶと setHistory が送られ、すべて�
   await page.locator('#histClear').click();
   assert.equal(await page.evaluate(() => window.__po.source.sent.some(m => m.action === 'clear')), true);
   await page.locator('#timeline').waitFor({ state: 'hidden' });
+  await page.close();
+});
+
+async function shade(page, points) {
+  return page.evaluate(async points => {
+    const g = window.__po.globe;
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const cv = g.renderer.domElement;
+    const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height;
+    const ctx = c2.getContext('2d'); ctx.drawImage(cv, 0, 0);
+    const V = g.tmp.constructor, D = Math.PI / 180;
+    return points.map(([lat, lon]) => {
+      const phi = (90 - lat) * D, th = (lon + 180) * D;
+      const p = new V(-Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th)).project(g.camera);
+      const x = Math.round((p.x + 1) / 2 * cv.width), y = Math.round((1 - p.y) / 2 * cv.height);
+      const d = ctx.getImageData(x - 6, y - 6, 13, 13).data;
+      let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2];
+      return s / (d.length / 4) / 3;
+    });
+  }, points);
+}
+
+test('写実の地球は、太陽の当たる側が夜の側より明るく、既定では外部に接続しない', async () => {
+  const { page, requests, errors } = await open('static');
+  await page.evaluate(async () => {
+    const g = window.__po.globe;
+    await g.earthReady;
+    g.setFilter(() => false);
+    g.setClouds('off');
+    g.setSunTime(new Date('2025-03-20T12:00:00Z'));
+    g.fly = null; g.lookAt(0, 70);
+  });
+  await page.waitForTimeout(800);
+  assert.equal(await page.evaluate(() => window.__po.globe.earthMode), 'real');
+  const [day, night] = await shade(page, [[15, 30], [-20, 110]]);
+  assert.ok(day > 40, `昼側：${day}`);
+  assert.ok(day > night * 3, `昼側 ${day}・夜側 ${night}`);
+  assert.deepEqual(requests.filter(u => !u.startsWith(base)), []);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('地球の見た目はイラストと写実を切り替えられ、雲は写実のときだけ出る', async () => {
+  const { page, errors } = await open('static');
+  const r = await page.evaluate(async () => {
+    const g = window.__po.globe;
+    await g.earthReady;
+    await g.cloudsReady;
+    const real = { mat: g.earth.material === g.realMat, clouds: g.clouds.visible };
+    g.setEarth('art');
+    await g.earthReady;
+    const art = { mat: g.earth.material === g.earthMat, clouds: g.clouds.visible };
+    g.setEarth('real');
+    await g.earthReady;
+    g.setClouds('off');
+    await g.cloudsReady;
+    const off = g.clouds.visible;
+    return { real, art, off };
+  });
+  assert.deepEqual(r, { real: { mat: true, clouds: true }, art: { mat: true, clouds: false }, off: false });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('設定で地球の見た目と雲を変えると、すぐ地球儀が変わり、アプリに伝わる', async () => {
+  const { page, errors } = await open('static');
+  await page.evaluate(() => window.__po.globe.cloudsReady);
+  await page.locator('#settingsBtn').click();
+  assert.equal(await page.locator('input[name=earth][value=real]').isChecked(), true);
+  assert.equal(await page.locator('input[name=clouds][value=bundled]').isChecked(), true);
+  await page.locator('input[name=earth][value=art]').check({ force: true });
+  await page.waitForFunction(() => window.__po.globe.earth.material === window.__po.globe.earthMat);
+  assert.equal(await page.locator('input[name=clouds][value=off]').isDisabled(), true);
+  await page.locator('input[name=earth][value=real]').check({ force: true });
+  await page.waitForFunction(() => window.__po.globe.earth.material === window.__po.globe.realMat);
+  await page.locator('input[name=clouds][value=off]').check({ force: true });
+  await page.waitForFunction(() => !window.__po.globe.clouds.visible);
+  const sent = await page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'setEarth' || m.type === 'setClouds'));
+  assert.deepEqual(sent, [{ type: 'setEarth', earth: 'art' }, { type: 'setEarth', earth: 'real' }, { type: 'setClouds', clouds: 'off' }]);
+  await page.evaluate(() => { const s = window.__po.source; s.earth = 'art'; s.clouds = 'live'; s.emitState(); });
+  assert.equal(await page.locator('input[name=earth][value=art]').isChecked(), true);
+  assert.equal(await page.locator('input[name=clouds][value=live]').isChecked(), true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('昨日の実際の雲の画像が届くと、その雲を流さずに載せ、届かないうちは同梱の雲を出す', async () => {
+  const { page, errors } = await open('static');
+  const r = await page.evaluate(async () => {
+    const g = window.__po.globe, s = window.__po.source;
+    await g.cloudsReady;
+    s.clouds = 'live'; s.emitState();
+    await g.cloudsReady;
+    const before = { drift: g.cloudDrift, visible: g.clouds.visible };
+    const c = document.createElement('canvas'); c.width = 64; c.height = 32;
+    const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 64, 32); x.fillStyle = '#fff'; x.fillRect(10, 10, 20, 8);
+    const src = c.toDataURL('image/jpeg');
+    s.emit({ type: 'clouds', src, date: '2026-12-03' });
+    await g.cloudsReady;
+    const after = { drift: g.cloudDrift, visible: g.clouds.visible, loaded: g.cloudLoaded === src };
+    s.clouds = 'bundled'; s.emitState();
+    await g.cloudsReady;
+    return { before, after, back: g.cloudDrift };
+  });
+  assert.deepEqual(r, { before: { drift: true, visible: true }, after: { drift: false, visible: true, loaded: true }, back: true });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('雲の取得の説明が状態に載っていれば設定に出す', async () => {
+  const { page } = await open('static');
+  await page.evaluate(() => { const s = window.__po.source; s.cloudNote = '昨日の雲を取得できなかったため、同梱の雲を使っています（サーバーの応答 503）。'; s.emitState(); });
+  await page.locator('#settingsBtn').click();
+  assert.equal(await page.locator('#cloudNote').textContent(), '昨日の雲を取得できなかったため、同梱の雲を使っています（サーバーの応答 503）。');
+  await page.close();
+});
+
+test('写実でダークのときは背景が星空になり、地図や流れの図の表示ではいつもの背景に戻る', async () => {
+  const { page } = await open('static', { colorScheme: 'dark' });
+  await page.evaluate(() => window.__po.globe.earthReady);
+  assert.equal(await page.locator('#stage').getAttribute('data-space'), 'on');
+  assert.equal(await page.evaluate(() => window.__po.globe.space.visible), true);
+  await page.keyboard.press('2');
+  await page.waitForFunction(() => document.getElementById('stage').dataset.space === 'off');
+  await page.keyboard.press('1');
+  await page.waitForFunction(() => document.getElementById('stage').dataset.space === 'on');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.getElementById('stage').dataset.space === 'off');
+  await page.close();
+});
+
+test('雲を素早く切り替えても、最後に選んだ雲が出る', async () => {
+  const { page, errors } = await open('static');
+  const r = await page.evaluate(async () => {
+    const g = window.__po.globe;
+    await g.cloudsReady;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 32;
+    const src = c.toDataURL('image/jpeg');
+    const load = g.loadImage;
+    g.loadImage = s => s === src ? new Promise(r => setTimeout(r, 600)).then(() => load(s)) : load(s);
+    g.setClouds('live', src);
+    await new Promise(r => setTimeout(r, 100));
+    g.setClouds('bundled');
+    await g.cloudsReady;
+    await new Promise(r => setTimeout(r, 1500));
+    return { bundled: g.cloudLoaded === g.assetBase + 'clouds.jpg', drift: g.cloudDrift };
+  });
+  assert.deepEqual(r, { bundled: true, drift: true });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('イラストの間にテーマを変えても、写実に戻すと新しいテーマで描く', async () => {
+  const { page } = await open('static', { colorScheme: 'dark' });
+  const r = await page.evaluate(async () => {
+    const g = window.__po.globe;
+    await g.earthReady;
+    g.setEarth('art'); await g.earthReady;
+    g.setTheme('light'); await g.ready;
+    g.setEarth('real'); await g.earthReady;
+    return g.realMat.uniforms.ambient.value;
+  });
+  assert.equal(r, 0.1);
   await page.close();
 });

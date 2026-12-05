@@ -178,6 +178,7 @@ body.ready { opacity: 1; }
 .city-empty { grid-column: 1 / -1; color: var(--ink-2); padding: 12px; font-size: 13px; }
 .set-row { padding: 14px 0; border-top: 1px solid var(--panel-line); }
 .set-row h3 { font-size: 12px; color: var(--ink-2); font-weight: 500; margin-bottom: 8px; }
+.set-row h3.set-sub { margin-top: 14px; }
 .set-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .set-note { margin-top: 10px; font-size: 12px; color: var(--ink-2); line-height: 1.7; }
 .set-note a, .dlg a { color: var(--ink); }
@@ -366,3 +367,6 @@ body.has-timeline .notice { bottom: 108px; }
 @media (max-width: 1100px) { .tl-speed span { padding: 4px 8px; } .tl-time { min-width: 96px; font-size: 12px; } }
 .lic{margin:0;padding-left:1.2em}
 .lic li{margin:2px 0}
+body:has(#stage[data-space=on]) { background: radial-gradient(90% 80% at 40% 50%, #0B0C1C 0%, #05060F 60%, #020309 100%); }
+body:has(#stage[data-space=on]) .stars { display: none; }
+.seg:has(input:disabled) { opacity: .45; } .seg:has(input:disabled) label { cursor: not-allowed; }

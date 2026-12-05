@@ -52,6 +52,7 @@ public sealed class HostServicesTests : IDisposable
                 CapturePng = () => Task.FromResult<byte[]?>([0x89, 0x50, 0x4E, 0x47]),
                 PickHistoryFile = () => Pick,
                 History = History,
+                CloudNote = () => "雲の説明",
                 MaxExportRows = maxExportRows,
             };
             Controller = new HostController(Settings, "1.1.0", () => new GeoStatusDto("ready", null, null, null), () => { }, _ => { }, s => Sent.Add(s), _ => Saves++, services);
@@ -85,6 +86,22 @@ public sealed class HostServicesTests : IDisposable
         Assert.Equal("name", f.Settings.AppSort);
         Assert.Equal(1, f.Saves);
         Assert.Equal("name", f.Last("state").GetProperty("appSort").GetString());
+    }
+
+    [Fact]
+    public async Task 地球の見た目と雲を決まった値のときだけ保存して状態に載る()
+    {
+        using var f = new Fixture(_dir, []);
+        Assert.Equal(("real", "bundled"), (f.Settings.Earth, f.Settings.Clouds));
+        await f.Send("""{"type":"setEarth","earth":"art"}""");
+        await f.Send("""{"type":"setEarth","earth":"photo"}""");
+        await f.Send("""{"type":"setClouds","clouds":"off"}""");
+        await f.Send("""{"type":"setClouds","clouds":"storm"}""");
+        Assert.Equal(("art", "off"), (f.Settings.Earth, f.Settings.Clouds));
+        Assert.Equal(2, f.Saves);
+        var state = f.Last("state");
+        Assert.Equal(("art", "off"), (state.GetProperty("earth").GetString(), state.GetProperty("clouds").GetString()));
+        Assert.Equal("雲の説明", state.GetProperty("cloudNote").GetString());
     }
 
     [Fact]
