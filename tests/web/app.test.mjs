@@ -397,6 +397,7 @@ test('地図は地球儀と同じ太さで弧を描き、弧を押すとカー�
   await page.locator('#countryView').waitFor();
   assert.match(await page.locator('#countryView').innerText(), /オーストラリア/);
   await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+f');
   await page.locator('#search').fill('steam');
   await page.waitForTimeout(300);
   const vis = await page.evaluate(() => { const m = window.__po.views.map; return [...m.arcs.values()].filter(a => m.visible(a)).map(a => a.id).sort(); });
@@ -440,5 +441,66 @@ test('流れの図は各列の合計が一致し、箱を押すとアプリの�
   await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
   await page.waitForTimeout(100);
   assert.deepEqual(errors, []);
+  await page.close();
+});
+
+const addFlow = page => page.evaluate(() => {
+  const s = window.__po.source;
+  const f = { ...s.flows[0], id: 'chrome.exe|8.8.4.4', ip: '8.8.4.4', host: 'dns.google', lat: 37.4, lon: -122.1, country: 'アメリカ合衆国' };
+  s.flows = [...s.flows, f];
+  s.emitSnapshot();
+});
+
+test('新しい相手が現れると弧が伸びて着いた先に波紋が出て、動きを減らす設定では出ない', async () => {
+  const { page } = await open('static');
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => [...window.__po.globe.arcs.values()].every(a => a.born === -Infinity)), true);
+  await addFlow(page);
+  assert.ok(await page.evaluate(() => window.__po.globe.arcs.get('chrome.exe|8.8.4.4').born > 0));
+  await page.waitForFunction(() => window.__po.globe.ripples.some(r => r.id === 'chrome.exe|8.8.4.4'));
+  await page.close();
+  const { page: still } = await open('static', { reducedMotion: 'reduce' });
+  await still.waitForTimeout(500);
+  await addFlow(still);
+  await still.waitForTimeout(1200);
+  assert.equal(await still.evaluate(() => window.__po.globe.arcs.get('chrome.exe|8.8.4.4').born), -Infinity);
+  assert.equal(await still.evaluate(() => window.__po.globe.ripples.length), 0);
+  await still.close();
+});
+
+test('合計の通信量で大気の光の強さが変わり、夜側は太陽の位置で決まる', async () => {
+  const { page } = await open('static');
+  const [hi, lo] = await page.evaluate(() => {
+    const g = window.__po.globe;
+    const flows = [...g.arcs.values()].map(a => a.flow);
+    g.update(flows); const a = g.pulseTarget;
+    g.update(flows.map(f => ({ ...f, down: 10, up: 0 }))); const b = g.pulseTarget;
+    return [a, b];
+  });
+  assert.ok(hi > lo + 0.3, `${hi} ${lo}`);
+  const sun = await page.evaluate(() => { const g = window.__po.globe; g.setSunTime(new Date('2026-06-21T03:00:00Z')); return [g.sun, window.__po.views.map.sun]; });
+  assert.ok(Math.abs(sun[0].lon - 135.4) < 1.5);
+  assert.ok(sun[1]);
+  await page.close();
+});
+
+test('シネマモードは C で始まり上位の相手から順に巡り、操作すると止まる', async () => {
+  const { page } = await open('static');
+  await page.keyboard.press('2');
+  await page.keyboard.press('c');
+  assert.equal(await page.locator('#stage').isVisible(), true);
+  await page.locator('#cine').waitFor();
+  assert.match(await page.locator('#cine').innerText(), /cache4-tyo1\.steamcontent\.com|singapore1234/);
+  assert.equal(await page.locator('#cineBtn').getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.evaluate(() => !!window.__po.globe.fly));
+  await page.evaluate(() => { const c = window.__po.cinema; clearTimeout(c.timer); c.ms = 300; c.timer = setTimeout(() => {}, 0); });
+  await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
+  const second = await page.evaluate(() => { const c = window.__po.cinema; return c.order[1]; });
+  assert.ok(second);
+  await page.mouse.move(640, 400);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.locator('#cine').waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => window.__po.cinema.on), false);
   await page.close();
 });

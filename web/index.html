@@ -40,6 +40,7 @@
       </div>
     </div>
     <button type="button" class="pill icon" id="rankBtn" aria-label="ランキング" aria-pressed="false" title="ランキング"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h15M4 12h10M4 18h6"/></svg></button>
+    <button type="button" class="pill icon" id="cineBtn" aria-label="シネマモード（C）" aria-pressed="false" title="シネマモード（C）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6.5" width="12" height="11" rx="2"/><path d="m15.5 10.5 5-3v9l-5-3z"/></svg></button>
     <button type="button" class="pill icon" id="pauseBtn" aria-label="一時停止（Space）" aria-pressed="false" title="一時停止（Space）"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M9 6v12M15 6v12"/><path class="i-play" d="M8 5.5v13l10.5-6.5z"/></svg></button>
     <div class="menu-wrap">
       <button type="button" class="pill icon" id="exportBtn" aria-label="書き出し" aria-haspopup="menu" aria-expanded="false" title="書き出し"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
@@ -85,6 +86,7 @@
 
 <div class="toast panel" id="toast" hidden role="status"></div>
 <div class="toast panel notice" id="notice" hidden role="status"></div>
+<aside class="cine panel" id="cine" hidden aria-live="polite"></aside>
 
 <footer class="foot">
   <span>位置データ <a href="https://db-ip.com" data-external>DB-IP</a>（CC BY 4.0）</span>

@@ -1,5 +1,6 @@
 import { geoNaturalEarth1, geoPath, geoGraticule10 } from 'd3-geo';
 import { colorFor } from './palette.js';
+import { subsolar, nightShapes, isNight, CITY_LIGHTS } from './sun.js';
 
 const FADE_AFTER = 10;
 const WIDTH_LEVELS = 6;
@@ -8,16 +9,21 @@ const MAX_ZOOM = 8;
 const THEMES = {
   dark: {
     sea: '#151643', land: '#2F3170', border: 'rgba(170,176,255,.28)', coast: 'rgba(170,176,255,.55)', grat: 'rgba(170,176,255,.07)',
-    outline: 'rgba(142,155,255,.55)', origin: '#FFFFFF', additive: true, glow: 0.22, hiFill: 'rgba(124,140,255,.35)', hiLine: '#C9CFFF',
+    outline: 'rgba(142,155,255,.55)', origin: '#FFFFFF', additive: true, glow: 0.22, night: ['rgba(3,2,20,.18)', 'rgba(3,2,20,.22)', 'rgba(3,2,20,.24)'], light: 'rgba(255,236,170,1)', lightMid: 'rgba(255,214,120,.45)', hiFill: 'rgba(124,140,255,.35)', hiLine: '#C9CFFF',
   },
   light: {
     sea: '#ECE9FA', land: '#CDC6EE', border: 'rgba(110,96,220,.25)', coast: 'rgba(110,96,220,.5)', grat: 'rgba(90,76,200,.07)',
-    outline: 'rgba(110,96,220,.45)', origin: '#2A2370', additive: false, glow: 0.16, hiFill: 'rgba(138,124,255,.3)', hiLine: '#5B4BE0',
+    outline: 'rgba(110,96,220,.45)', origin: '#2A2370', additive: false, glow: 0.16, night: ['rgba(40,30,110,.05)', 'rgba(40,30,110,.07)', 'rgba(40,30,110,.08)'], light: 'rgba(255,190,90,1)', lightMid: 'rgba(255,170,60,.4)', hiFill: 'rgba(138,124,255,.3)', hiLine: '#5B4BE0',
   },
 };
 
 export class MapView {
-  constructor(container, { theme = 'dark', reducedMotion = false, countries = null } = {}) {
+  constructor(container, { theme = 'dark', reducedMotion = false, countries = null, daylight = true, effects = true } = {}) {
+    this.daylight = daylight;
+    this.effects = effects;
+    this.sun = daylight ? subsolar() : null;
+    this.ripples = [];
+    if (daylight) setInterval(() => this.setSunTime(new Date()), 60000);
     this.el = container;
     this.theme = theme;
     this.reducedMotion = reducedMotion;
@@ -53,6 +59,8 @@ export class MapView {
   setActive(v) { this.active = v; this.dirty = true; if (v) this.resize(); }
 
   setTheme(theme) { this.theme = theme; this.dirty = true; }
+
+  setSunTime(date) { if (this.daylight) { this.sun = subsolar(date); this.dirty = true; } }
 
   setReducedMotion(v) { this.reducedMotion = v; }
 
@@ -148,12 +156,17 @@ export class MapView {
       const norm = Math.sqrt((f.down + f.up) / max);
       const level = Math.max(0, Math.min(WIDTH_LEVELS - 1, Math.round(norm * (WIDTH_LEVELS - 1))));
       let arc = this.arcs.get(f.id);
-      if (!arc) { arc = { id: f.id, shown: 0, born: performance.now() }; this.arcs.set(f.id, arc); }
+      if (!arc) {
+        const born = this.primed && this.effects && !this.reducedMotion ? performance.now() : -Infinity;
+        arc = { id: f.id, shown: 0, born, rippled: born === -Infinity };
+        this.arcs.set(f.id, arc);
+      }
       Object.assign(arc, { flow: f, level, norm, local, index: local ? localIndex++ : 0, alpha: Math.max(0, 1 - (f.idle || 0) / FADE_AFTER) });
       this.layoutArc(arc);
     }
     for (const id of [...this.arcs.keys()]) if (!seen.has(id)) this.arcs.delete(id);
     if (this.selected && !this.arcs.has(this.selected)) this.emitSelect(null);
+    if (this.origin) this.primed = true;
   }
 
   screenPos(id) {
@@ -246,6 +259,18 @@ export class MapView {
       ctx.beginPath(); for (const c of this.countries) path(c); ctx.fillStyle = t.land; ctx.fill();
       ctx.lineWidth = 0.6 * lw; ctx.strokeStyle = t.border; ctx.stroke();
     }
+    if (this.sun) {
+      nightShapes(this.sun).forEach((c, i) => { ctx.beginPath(); path(c); ctx.fillStyle = t.night[i]; ctx.fill(); });
+      for (const [lat, lon] of CITY_LIGHTS) {
+        if (!isNight(this.sun, lat, lon)) continue;
+        const p = this.projection([lon, lat]);
+        if (!p) continue;
+        const r = 5 / this.k;
+        const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r);
+        g.addColorStop(0, t.light); g.addColorStop(0.3, t.lightMid); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(p[0] - r, p[1] - r, r * 2, r * 2);
+      }
+    }
     if (this.highlight) {
       ctx.beginPath(); path(this.highlight); ctx.fillStyle = t.hiFill; ctx.fill();
       ctx.lineWidth = 1.6 * lw; ctx.strokeStyle = t.hiLine; ctx.stroke();
@@ -279,7 +304,8 @@ export class MapView {
         ctx.lineWidth = 1.6; ctx.strokeStyle = color; ctx.stroke();
         continue;
       }
-      const grow = this.reducedMotion ? 1 : Math.min(1, (now - arc.born) / 900);
+      const grow = arc.born === -Infinity ? 1 : Math.min(1, (now - arc.born) / 900);
+      if (grow >= 1 && !arc.rippled) { arc.rippled = true; if (this.visible(arc)) this.ripples.push({ id: arc.id, t0: now, color: colorFor(arc.flow.app, this.theme) }); }
       const w = 1 + arc.level * 0.55;
       ctx.lineCap = 'round';
       ctx.globalCompositeOperation = th.additive ? 'lighter' : 'source-over';
@@ -298,6 +324,15 @@ export class MapView {
         ctx.beginPath(); ctx.arc(p[0], p[1], 1.2 + arc.level * 0.25, 0, Math.PI * 2); ctx.fill();
       }
     }
+    this.ripples = this.ripples.filter(r => {
+      const k = (now - r.t0) / 1400;
+      const arc = this.arcs.get(r.id);
+      if (k >= 1 || !arc?.b) return false;
+      ctx.globalAlpha = (1 - k) * 0.9;
+      ctx.lineWidth = 1.6; ctx.strokeStyle = r.color;
+      ctx.beginPath(); ctx.arc(arc.b[0], arc.b[1], 3 + k * 26, 0, Math.PI * 2); ctx.stroke();
+      return true;
+    });
     ctx.globalAlpha = 1;
     if (this.o) {
       ctx.fillStyle = th.origin;

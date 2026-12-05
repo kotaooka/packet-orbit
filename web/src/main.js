@@ -30,7 +30,7 @@ function num(b) {
   return `<b class="num">${n}</b><span class="unit">${u}</span>`;
 }
 
-const globe = new Globe($('stage'), { theme: resolvedTheme(), reducedMotion: mqMotion.matches });
+const globe = new Globe($('stage'), { theme: resolvedTheme(), reducedMotion: mqMotion.matches, daylight: true, effects: true });
 const views = {
   globe,
   map: new MapView($('mapStage'), { theme: resolvedTheme(), reducedMotion: mqMotion.matches }),
@@ -373,6 +373,7 @@ each(v => v.on('select', f => {
 
 function setView(name, send = true) {
   if (!views[name]) return;
+  if (name !== 'globe') stopCinema();
   const prev = view;
   view = views[name];
   state.view = name;
@@ -388,6 +389,59 @@ function setView(name, send = true) {
 document.querySelectorAll('input[name=view]').forEach(r => r.addEventListener('change', () => setView(r.value)));
 document.querySelectorAll('input[name=flowDir]').forEach(r => r.addEventListener('change', () => views.flow.setDir(r.value)));
 views.flow.on('app', app => setFilter(state.filter === app ? null : app));
+
+const cinema = { on: false, order: [], i: 0, timer: null, ms: 8000 };
+
+function cineStep() {
+  const ids = cinema.order;
+  if (!ids.length) { stopCinema(); return; }
+  const id = ids[cinema.i % ids.length];
+  cinema.i++;
+  const f = state.flows.find(x => x.id === id);
+  if (!f || !globe.arcs.has(id)) { cinema.order = ids.filter(x => x !== id); cineStep(); return; }
+  cinema.current = id;
+  globe.select(id, { silent: true });
+  if (mqMotion.matches) {
+    $('stage').classList.add('fade');
+    setTimeout(() => { globe.flyToArc(id, { dist: 4.3, instant: true }); $('stage').classList.remove('fade'); }, 300);
+  } else globe.flyToArc(id, { dist: 4.3 });
+  const t = cardTitle(f);
+  const c = $('cine');
+  c.style.setProperty('--c', colorFor(f.app, resolvedTheme()));
+  c.style.setProperty('--cine-ms', `${cinema.ms}ms`);
+  c.innerHTML = `<div class="c-app"><span class="sw" aria-hidden="true"></span>${h(f.appName)}</div>
+    <div class="cine-title">${h(t.title)}</div>
+    <div class="cine-sub"><span>${h(t.place)}${t.sub ? `・${h(t.sub)}` : ''}</span><span>${num(f.down + f.up)}</span></div>
+    <div class="cine-bar" aria-hidden="true"><i></i></div>`;
+  c.hidden = false;
+  clearTimeout(cinema.timer);
+  cinema.timer = setTimeout(cineStep, cinema.ms);
+}
+
+function startCinema() {
+  if (view !== globe) setView('globe');
+  if (state.selected) view.select(null);
+  cinema.order = state.flows.filter(f => f.kind === 'public' && f.lat != null && predicate(f) && globe.arcs.get(f.id) && !globe.arcs.get(f.id).local).sort((a, b) => b.down + b.up - (a.down + a.up)).slice(0, 8).map(f => f.id);
+  if (!cinema.order.length) { notify('巡る相手がいません'); return; }
+  cinema.on = true;
+  cinema.i = 0;
+  $('cineBtn').setAttribute('aria-pressed', 'true');
+  cineStep();
+}
+
+function stopCinema() {
+  if (!cinema.on) return;
+  cinema.on = false;
+  clearTimeout(cinema.timer);
+  cinema.current = null;
+  $('cine').hidden = true;
+  $('cineBtn').setAttribute('aria-pressed', 'false');
+  globe.fly = null;
+  globe.select(state.selected, { silent: true });
+}
+
+$('cineBtn').addEventListener('click', e => { e.stopPropagation(); cinema.on ? stopCinema() : startCinema(); });
+for (const type of ['pointerdown', 'wheel']) document.addEventListener(type, e => { if (cinema.on && !e.target.closest?.('#cineBtn')) stopCinema(); }, { capture: true, passive: true });
 
 function setPaused(p) {
   state.paused = p;
@@ -555,6 +609,7 @@ for (const a of document.querySelectorAll('a[data-external]')) {
 
 document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
+  if (cinema.on && !(e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey)) stopCinema();
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); openSearch(); return; }
   if (e.target.closest?.('input:not([type=radio]), textarea, select')) return;
   if (e.key === 'Escape') {
@@ -568,6 +623,7 @@ document.addEventListener('keydown', e => {
   if (e.key === ' ' && !e.target.closest?.('button, a, [role=menuitem]')) { e.preventDefault(); setPaused(!state.paused); return; }
   const step = e.shiftKey ? 15 : 5;
   const keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+  if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.altKey && !e.metaKey) { cinema.on ? stopCinema() : startCinema(); return; }
   if (['1', '2', '3'].includes(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { setView(['globe', 'map', 'flow'][+e.key - 1]); return; }
   if (keys[e.key] && view.rotateBy && (e.target === document.body || Object.values(STAGES).includes(e.target.id))) { e.preventDefault(); view.rotateBy(...keys[e.key]); }
 });
@@ -621,5 +677,5 @@ renderOriginButton();
 source.start();
 loadCountries('./countries.json').then(list => { state.countries = list; window.__po.countries = list; views.map.setCountries(list); }).catch(() => {});
 setView('globe', false);
-window.__po = { globe, views, state, source, get view() { return view; } };
+window.__po = { globe, views, state, source, cinema, get view() { return view; } };
 document.body.classList.add('ready');

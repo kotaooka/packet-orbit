@@ -139,3 +139,18 @@ test('流れの図のデータは各列の合計が一致し、16 件目以降�
   assert.equal(sankeyData(flows, 'up', 15).links.filter(l => l.source.startsWith('a:')).reduce((s, l) => s + l.value, 0), 190);
   assert.deepEqual(sankeyData([], 'down', 15), { nodes: [], links: [] });
 });
+
+test('太陽の真下の位置は春分と夏至の正午で暦どおり、夜の判定も合う', async () => {
+  const { subsolar, isNight } = await import('../../web/src/sun.js');
+  const e = subsolar(new Date('2026-03-20T12:00:00Z'));
+  assert.ok(Math.abs(e.lat - (-0.1)) < 0.6, JSON.stringify(e));
+  assert.ok(Math.abs(e.lon - 1.8) < 1.5, JSON.stringify(e));
+  const s = subsolar(new Date('2026-06-21T12:00:00Z'));
+  assert.ok(Math.abs(s.lat - 23.44) < 0.3, JSON.stringify(s));
+  assert.ok(Math.abs(s.lon - 0.4) < 1.5, JSON.stringify(s));
+  const j = subsolar(new Date('2026-06-21T03:00:00Z'));
+  assert.ok(Math.abs(j.lon - 135.4) < 1.5, JSON.stringify(j));
+  assert.equal(isNight(s, 35.7, 139.7), true);
+  assert.equal(isNight(s, 51.5, -0.1), false);
+  assert.equal(isNight(j, 35.7, 139.7), false);
+});
