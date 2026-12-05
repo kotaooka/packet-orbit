@@ -284,7 +284,13 @@ export class Globe {
     });
   }
 
-  select(id) { this.emitSelect(id && this.arcs.has(id) ? id : null); }
+  select(id, { silent = false } = {}) {
+    const next = id && this.arcs.has(id) ? id : null;
+    if (silent) { this.selected = next; return; }
+    this.emitSelect(next);
+  }
+
+  setActive(v) { this.active = v; if (v) this.resize(); }
 
   emitSelect(id) {
     this.selected = id;
@@ -344,6 +350,7 @@ export class Globe {
   }
 
   loop() {
+    if (this.active === false) { this.clock.getDelta(); requestAnimationFrame(this.loop); return; }
     const dt = Math.min(0.1, this.clock.getDelta());
     const t = this.clock.elapsedTime;
     this.controls.update();

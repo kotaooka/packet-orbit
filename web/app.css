@@ -289,3 +289,28 @@ body.ready { opacity: 1; }
 .rank-row .lb { display: grid; min-width: 0; }
 .rank-row .lb > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #legendView:has(#appDetail:not([hidden])) .hint { display: none; }
+
+.seg.views { padding: 3px; background: var(--panel); border: 1px solid var(--panel-line); backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur)); }
+.seg.views span { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; }
+.seg.views svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.seg.views input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+#mapStage canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+#mapStage canvas:active { cursor: grabbing; }
+.flow-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.f-link { fill: none; stroke-opacity: .38; transition: d 900ms cubic-bezier(.2,0,0,1), stroke-width 900ms cubic-bezier(.2,0,0,1), stroke-opacity 200ms; mix-blend-mode: var(--flow-blend, normal); }
+[data-theme=dark] .f-link { --flow-blend: screen; }
+.f-link:hover { stroke-opacity: .7; }
+.has-sel .f-link { stroke-opacity: .12; }
+.has-sel .f-link.on { stroke-opacity: .75; }
+.f-node { cursor: pointer; outline: none; }
+.f-node rect { rx: 3px; transition: x 900ms cubic-bezier(.2,0,0,1), y 900ms cubic-bezier(.2,0,0,1), height 900ms cubic-bezier(.2,0,0,1); }
+.f-node text { fill: var(--ink); font-size: 12px; dominant-baseline: middle; transition: transform 900ms cubic-bezier(.2,0,0,1); paint-order: stroke; stroke: var(--panel-solid); stroke-width: 3px; stroke-linejoin: round; }
+.f-node .f-val { fill: var(--ink-2); font-family: var(--f-num), var(--f-body); font-size: 11px; }
+.f-node:hover text .f-lbl, .f-node:focus-visible text .f-lbl, .f-node.on text .f-lbl { font-weight: 700; }
+.f-node:focus-visible rect, .f-node.on rect { stroke: var(--ink); stroke-width: 1.5px; }
+.f-other { cursor: default; }
+.still .f-link, .still .f-node rect, .still .f-node text { transition: none; }
+.flow-dir { position: absolute; left: 40px; top: 84px; margin: 0; }
+.flow-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--ink-2); }
+.flow-tip { position: absolute; left: 0; top: 0; padding: 6px 12px; border-radius: 12px; font-size: 12px; pointer-events: none; display: flex; gap: 8px; align-items: baseline; white-space: nowrap; background: var(--panel-solid); z-index: 3; }
+.flow-dir { z-index: 2; }

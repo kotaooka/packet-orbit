@@ -1,4 +1,6 @@
 import { Globe } from './globe.js';
+import { MapView } from './mapview.js';
+import { FlowView } from './flowview.js';
 import { connect } from './bridge.js';
 import { colorFor } from './palette.js';
 import { fmtRate, distanceKm, escapeHtml as h, groupByApp, normalizeSearch } from './format.js';
@@ -29,17 +31,25 @@ function num(b) {
 }
 
 const globe = new Globe($('stage'), { theme: resolvedTheme(), reducedMotion: mqMotion.matches });
+const views = {
+  globe,
+  map: new MapView($('mapStage'), { theme: resolvedTheme(), reducedMotion: mqMotion.matches }),
+  flow: new FlowView($('flowStage'), { theme: resolvedTheme(), reducedMotion: mqMotion.matches }),
+};
+const STAGES = { globe: 'stage', map: 'mapStage', flow: 'flowStage' };
+let view = globe;
+const each = fn => Object.values(views).forEach(fn);
 startStars(() => resolvedTheme(), () => mqMotion.matches);
 
 function applyTheme() {
   const t = resolvedTheme();
   document.documentElement.dataset.theme = t;
-  globe.setTheme(t);
+  each(v => v.setTheme(t));
   renderLegend();
   if (state.selected) renderCard();
 }
 mqDark.addEventListener('change', applyTheme);
-mqMotion.addEventListener('change', () => globe.setReducedMotion(mqMotion.matches));
+mqMotion.addEventListener('change', () => each(v => v.setReducedMotion(mqMotion.matches)));
 
 function renderTotals(t) {
   $('totDown').innerHTML = num(t.down);
@@ -53,7 +63,7 @@ function predicate(f) {
 
 function applyFilter() {
   const active = state.filter || normalizeSearch(state.query);
-  globe.setFilter(active ? predicate : null);
+  each(v => v.setFilter(active ? predicate : null));
   const q = normalizeSearch(state.query);
   $('searchCount').textContent = q ? `${state.flows.filter(predicate).length} 件` : '';
 }
@@ -133,18 +143,18 @@ function selectFlow(id) {
   if (normalizeSearch(state.query) && !predicate(state.flows.find(f => f.id === id) ?? {})) { state.query = ''; $('search').value = ''; }
   applyFilter();
   renderLegend();
-  globe.select(id);
+  view.select(id);
 }
 
 function openSide(kind) {
   state.side = kind;
   $('rankBtn').setAttribute('aria-pressed', String(kind === 'rank'));
-  if (kind !== 'country') { state.country = null; globe.highlightCountry(null); }
+  if (kind !== 'country') { state.country = null; each(v => v.highlightCountry(null)); }
   renderSide();
 }
 
 function closeSide() {
-  if (state.side === 'country') globe.highlightCountry(null);
+  if (state.side === 'country') each(v => v.highlightCountry(null));
   state.country = null;
   openSide('legend');
 }
@@ -199,10 +209,9 @@ $('rankBtn').addEventListener('click', () => (state.side === 'rank' ? closeSide(
 
 function openCountry(feat, name) {
   state.country = { feature: feat, name: name ?? null };
-  globe.highlightCountry(feat);
   openSide('country');
   state.country = { feature: feat, name: name ?? null };
-  globe.highlightCountry(feat);
+  each(v => v.highlightCountry(feat));
   renderCountry();
 }
 
@@ -220,12 +229,17 @@ function renderCountry() {
     <ul class="peers">${flows.map(f => peerRow(f, theme, f.appName)).join('')}</ul>` : '<p class="empty-note">この国との通信はありません。</p>'}`;
 }
 
-globe.on('country', p => {
-  if (!p) return;
+each(v => v.on('country', p => {
+  if (v !== view || !p) return;
+  if (p.name) {
+    const f = p.flow;
+    openCountry(f && f.lat != null ? countryAt(state.countries, f.lat, f.lon) : null, p.name);
+    return;
+  }
   const feat = countryAt(state.countries, p.lat, p.lon);
   if (!feat) { if (state.side === 'country') closeSide(); return; }
   openCountry(feat, null);
-});
+}));
 
 const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg>';
 const copyBtn = (key, label) => `<button type="button" class="copy" data-copy="${key}" aria-label="${label}をコピー" title="コピー">${COPY}</button>`;
@@ -283,7 +297,7 @@ function renderCard() {
     </dl>
     <div class="c-actions"><button type="button" class="btn c-reveal" hidden>場所を開く</button></div>
     <button type="button" class="c-close">閉じる</button>`;
-  card.querySelector('.c-close').onclick = () => globe.select(null);
+  card.querySelector('.c-close').onclick = () => view.select(null);
   renderProc();
   updateCard();
 }
@@ -341,7 +355,8 @@ function notify(text, err = false, ms = 2400) {
   noticeTimer = setTimeout(() => { n.hidden = true; }, ms);
 }
 
-globe.on('select', f => {
+each(v => v.on('select', f => {
+  if (v !== view) return;
   const card = $('card');
   state.selected = f?.id ?? null;
   if (f) {
@@ -354,7 +369,25 @@ globe.on('select', f => {
     card.classList.remove('open');
     setTimeout(() => { if (!state.selected) card.hidden = true; }, 260);
   }
-});
+}));
+
+function setView(name, send = true) {
+  if (!views[name]) return;
+  const prev = view;
+  view = views[name];
+  state.view = name;
+  for (const [k, v] of Object.entries(views)) {
+    $(STAGES[k]).hidden = k !== name;
+    v.setActive?.(k === name);
+  }
+  const radio = document.querySelector(`input[name=view][value="${name}"]`);
+  if (radio) radio.checked = true;
+  view.select(state.selected, { silent: true });
+  if (send && prev !== view) source.send({ type: 'setView', view: name });
+}
+document.querySelectorAll('input[name=view]').forEach(r => r.addEventListener('change', () => setView(r.value)));
+document.querySelectorAll('input[name=flowDir]').forEach(r => r.addEventListener('change', () => views.flow.setDir(r.value)));
+views.flow.on('app', app => setFilter(state.filter === app ? null : app));
 
 function setPaused(p) {
   state.paused = p;
@@ -403,9 +436,10 @@ $('exportMenu').addEventListener('click', e => {
 document.addEventListener('click', e => { if (!e.target.closest('.menu-wrap')) closeMenu(); });
 
 const leader = $('leader'), line = $('leaderLine'), dot = $('leaderDot');
-globe.onFrame(() => {
+each(v => v.onFrame(() => {
+  if (v !== view) return;
   const card = $('card');
-  const p = state.selected && !card.hidden ? globe.screenPos(state.selected) : null;
+  const p = state.selected && !card.hidden ? view.screenPos(state.selected) : null;
   if (!p) { leader.classList.remove('on'); return; }
   const r = card.getBoundingClientRect();
   const x2 = p.x > r.left + r.width / 2 ? r.right : r.left;
@@ -413,7 +447,7 @@ globe.onFrame(() => {
   line.setAttribute('x1', p.x); line.setAttribute('y1', p.y); line.setAttribute('x2', x2); line.setAttribute('y2', y2);
   dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
   leader.classList.toggle('on', p.facing);
-});
+}));
 
 function renderOriginButton() {
   $('originName').textContent = state.origin?.name ?? '未設定';
@@ -522,10 +556,10 @@ for (const a of document.querySelectorAll('a[data-external]')) {
 document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); openSearch(); return; }
-  if (e.target.closest?.('input, textarea')) return;
+  if (e.target.closest?.('input:not([type=radio]), textarea, select')) return;
   if (e.key === 'Escape') {
     if (!$('exportMenu').hidden) { closeMenu(); $('exportBtn').focus(); return; }
-    if (state.selected) { globe.select(null); return; }
+    if (state.selected) { view.select(null); return; }
     if (state.side !== 'legend') { closeSide(); return; }
     if (state.query) { state.query = ''; $('search').value = ''; $('searchBox').classList.remove('open'); applyFilter(); return; }
     if (state.filter) { setFilter(null); return; }
@@ -534,15 +568,16 @@ document.addEventListener('keydown', e => {
   if (e.key === ' ' && !e.target.closest?.('button, a, [role=menuitem]')) { e.preventDefault(); setPaused(!state.paused); return; }
   const step = e.shiftKey ? 15 : 5;
   const keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
-  if (keys[e.key] && (e.target === document.body || e.target.id === 'stage')) { e.preventDefault(); globe.rotateBy(...keys[e.key]); }
+  if (['1', '2', '3'].includes(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { setView(['globe', 'map', 'flow'][+e.key - 1]); return; }
+  if (keys[e.key] && view.rotateBy && (e.target === document.body || Object.values(STAGES).includes(e.target.id))) { e.preventDefault(); view.rotateBy(...keys[e.key]); }
 });
 
 function applySnapshot(msg) {
   state.flows = msg.flows;
   state.now = Date.parse(msg.at ?? '') || Date.now();
-  if (msg.origin && msg.origin.id !== state.origin?.id) { state.origin = msg.origin; globe.setOrigin(msg.origin); renderOriginButton(); }
+  if (msg.origin && msg.origin.id !== state.origin?.id) { state.origin = msg.origin; each(v => v.setOrigin(msg.origin)); renderOriginButton(); }
   renderTotals(msg.totals);
-  globe.update(msg.flows);
+  each(v => v.update(msg.flows));
   applyFilter();
   renderLegend();
   if (state.selected) updateCard();
@@ -555,6 +590,7 @@ source.onMessage(msg => {
     $('ver').textContent = `v${state.version}`;
     if (msg.theme && msg.theme !== state.theme) { state.theme = msg.theme; applyTheme(); }
     state.cities = msg.cities || state.cities;
+    if (msg.view && msg.view !== state.view) setView(msg.view, false);
     state.geo = msg.geo;
     state.needsOrigin = msg.needsOrigin;
     renderGeo();
@@ -583,6 +619,7 @@ $('repo').href = REPO;
 applyTheme();
 renderOriginButton();
 source.start();
-loadCountries('./countries.json').then(list => { state.countries = list; window.__po.countries = list; }).catch(() => {});
-window.__po = { globe, state, source };
+loadCountries('./countries.json').then(list => { state.countries = list; window.__po.countries = list; views.map.setCountries(list); }).catch(() => {});
+setView('globe', false);
+window.__po = { globe, views, state, source, get view() { return view; } };
 document.body.classList.add('ready');

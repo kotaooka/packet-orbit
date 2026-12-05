@@ -119,3 +119,31 @@ export function cardTitle(f) {
   const sub = [...new Set([f.city, f.region].filter(Boolean))].join('・');
   return { title, place: f.country || '場所不明', sub };
 }
+
+export function sankeyData(flows, dir = 'down', maxPeers = 15) {
+  const val = f => Math.max(0, f[dir] || 0);
+  const live = flows.filter(f => val(f) > 0).sort((a, b) => val(b) - val(a) || a.id.localeCompare(b.id));
+  if (!live.length) return { nodes: [], links: [] };
+  const top = new Set(live.slice(0, maxPeers).map(f => f.id));
+  const rest = live.length - top.size;
+  const nodes = new Map();
+  const links = new Map();
+  const node = (id, label, kind, extra = {}) => { if (!nodes.has(id)) nodes.set(id, { id, label, kind, ...extra }); };
+  const link = (source, target, value, app) => {
+    const k = `${source}\u0000${target}`;
+    const l = links.get(k) ?? { source, target, value: 0, app };
+    l.value += value;
+    links.set(k, l);
+  };
+  for (const f of live) {
+    const country = f.country || '場所不明';
+    node(`a:${f.app}`, f.appName, 'app', { app: f.app });
+    node(`c:${country}`, country, 'country', { country, flow: f });
+    const peer = top.has(f.id) ? `p:${f.id}` : 'p:*';
+    if (top.has(f.id)) node(peer, f.host || f.ip, 'peer', { flowId: f.id, app: f.app });
+    else node(peer, `ほか ${rest} 件`, 'other');
+    link(`a:${f.app}`, `c:${country}`, val(f), f.app);
+    link(`c:${country}`, peer, val(f), top.has(f.id) ? f.app : null);
+  }
+  return { nodes: [...nodes.values()], links: [...links.values()] };
+}

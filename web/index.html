@@ -11,6 +11,10 @@
 </head>
 <body>
 <div class="stage" id="stage" tabindex="0" aria-label="通信先の地球儀。矢印キーで回せます"></div>
+<div class="stage" id="mapStage" tabindex="0" hidden aria-label="通信先の世界地図。ドラッグで動かし、ホイールで拡大できます"></div>
+<div class="stage" id="flowStage" tabindex="0" hidden aria-label="アプリから国、相手への通信の流れ">
+  <div class="seg sm flow-dir" role="radiogroup" aria-label="流れの向き"><label><input type="radio" name="flowDir" value="down" checked><span>受信</span></label><label><input type="radio" name="flowDir" value="up"><span>送信</span></label></div>
+</div>
 <svg class="leader" id="leader" aria-hidden="true"><line id="leaderLine"></line><circle id="leaderDot" r="3.5"></circle></svg>
 
 <header class="bar">
@@ -22,6 +26,11 @@
   </div>
   <span class="tag" id="pausedTag" hidden>一時停止中</span>
   <div class="bar-end">
+    <div class="seg views" role="radiogroup" aria-label="表示の切り替え">
+      <label title="地球儀（1）"><input type="radio" name="view" value="globe" checked aria-label="地球儀"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.6 2.5 13.4 0 16M12 4c-2.5 2.6-2.5 13.4 0 16"/></svg></span></label>
+      <label title="地図（2）"><input type="radio" name="view" value="map" aria-label="地図"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></svg></span></label>
+      <label title="流れの図（3）"><input type="radio" name="view" value="flow" aria-label="流れの図"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c8 0 8 6 16 6M4 6c8 0 8 12 16 12M4 18c8 0 8-12 16-12"/></svg></span></label>
+    </div>
     <div class="search" id="searchBox">
       <button type="button" class="pill icon" id="searchBtn" aria-label="検索（Ctrl＋F）" title="検索（Ctrl＋F）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
       <div class="search-field">

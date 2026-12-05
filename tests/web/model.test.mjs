@@ -116,3 +116,26 @@ test('国の輪郭から押した場所の国を見つけ、その国の相手�
   const flows = [F({ ip: '1', lat: 35.68, lon: 139.69, country: '日本' }), F({ ip: '2' }), F({ ip: '3', lat: null, lon: null })];
   assert.deepEqual(flowsInCountry(jp, flows).map(f => f.ip), ['1']);
 });
+
+test('流れの図のデータは各列の合計が一致し、16 件目以降の相手を「ほか N 件」にまとめる', async () => {
+  const { sankeyData } = await import('../../web/src/model.js');
+  const flows = Array.from({ length: 20 }, (_, i) => F({
+    ip: `10.0.0.${i}`, app: i % 2 ? 'steam' : 'chrome', appName: i % 2 ? 'Steam' : 'Chrome', exe: i % 2 ? 'steam.exe' : 'chrome.exe',
+    country: i < 5 ? '日本' : 'オーストラリア', down: (20 - i) * 100, up: i,
+  }));
+  flows.push(F({ ip: '9.9.9.9', down: 0, up: 0 }));
+  const d = sankeyData(flows, 'down', 15);
+  const sum = (src, dst) => d.links.filter(l => l.source.startsWith(src) && l.target.startsWith(dst)).reduce((s, l) => s + l.value, 0);
+  const all = flows.reduce((s, f) => s + f.down, 0);
+  assert.equal(sum('a:', 'c:'), all);
+  assert.equal(sum('c:', 'p:'), all);
+  const peers = d.nodes.filter(n => n.id.startsWith('p:'));
+  assert.equal(peers.length, 16);
+  const other = d.nodes.find(n => n.id === 'p:*');
+  assert.equal(other.label, 'ほか 5 件');
+  assert.equal(sum('c:', 'p:*'), (5 + 4 + 3 + 2 + 1) * 100);
+  assert.ok(!d.nodes.some(n => n.id === 'p:chrome.exe|9.9.9.9'));
+  assert.deepEqual(d.nodes.filter(n => n.id.startsWith('a:')).map(n => n.label).sort(), ['Chrome', 'Steam']);
+  assert.equal(sankeyData(flows, 'up', 15).links.filter(l => l.source.startsWith('a:')).reduce((s, l) => s + l.value, 0), 190);
+  assert.deepEqual(sankeyData([], 'down', 15), { nodes: [], links: [] });
+});

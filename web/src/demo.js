@@ -84,7 +84,7 @@ export class DemoSource {
   }
 
   emitState() {
-    this.emit({ type: 'state', version: this.version, theme: this.theme, originId: this.originId, needsOrigin: !this.originId, geo: this.geo, cities: DEMO_CITIES });
+    this.emit({ type: 'state', version: this.version, theme: this.theme, originId: this.originId, needsOrigin: !this.originId, geo: this.geo, cities: DEMO_CITIES, view: this.view ?? 'globe' });
   }
 
   emitSnapshot() {
@@ -117,6 +117,7 @@ export class DemoSource {
       }), 30);
     }
     if (msg.type === 'reveal') this.revealed.push(msg.id);
+    if (msg.type === 'setView') { this.view = msg.view; this.emitState(); }
     if (msg.type === 'exportNow' && (msg.format === 'csv' || msg.format === 'png')) {
       setTimeout(() => this.emit({ type: 'saved', ok: true, cancelled: false, path: String.raw`C:\Users\demo\Documents\packet-orbit-20261205-090000.` + msg.format }), 30);
     }

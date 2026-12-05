@@ -348,3 +348,97 @@ test('960×600 で上の帯のボタンが重ならずに収まり、パネル�
   assert.ok(c.x + c.width <= l.x || c.y >= l.y + l.height, `legend ${JSON.stringify(l)} card ${JSON.stringify(c)}`);
   await page.close();
 });
+
+test('1・2・3 と切り替えのボタンで地球儀・地図・流れの図を切り替え、setView が送られ、前回の表示で開く', async () => {
+  const { page, errors } = await open('static');
+  await page.keyboard.press('2');
+  assert.equal(await page.locator('#mapStage').isVisible(), true);
+  assert.equal(await page.locator('#stage').isVisible(), false);
+  await page.locator('label:has(input[name=view][value=flow])').click();
+  assert.equal(await page.locator('#flowStage').isVisible(), true);
+  await page.keyboard.press('1');
+  assert.equal(await page.locator('#stage').isVisible(), true);
+  assert.deepEqual(await page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'setView').map(m => m.view)), ['map', 'flow', 'globe']);
+  await page.evaluate(() => { const s = window.__po.source; s.view = 'map'; s.emitState(); });
+  assert.equal(await page.locator('#mapStage').isVisible(), true);
+  assert.equal(await page.locator('input[name=view][value=map]').isChecked(), true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('地図は地球儀と同じ太さで弧を描き、弧を押すとカード、国を押すと一覧、検索も効く', async () => {
+  const { page, errors } = await open('static');
+  await page.keyboard.press('2');
+  await page.waitForFunction(() => window.__po.countries?.length > 100);
+  await page.waitForTimeout(600);
+  const same = await page.evaluate(() => {
+    const { globe, views } = window.__po;
+    return [...globe.arcs.keys()].every(id => views.map.arcs.get(id)?.level === globe.arcs.get(id).level) && views.map.arcs.size === globe.arcs.size;
+  });
+  assert.ok(same);
+  const p = await page.evaluate(() => {
+    const m = window.__po.views.map;
+    const a = m.arcs.get('discord.exe|66.22.231.40');
+    const q = m.bez(a, 0.7);
+    const r = m.canvas.getBoundingClientRect();
+    return { x: r.left + q[0], y: r.top + q[1] };
+  });
+  await page.mouse.click(p.x, p.y);
+  await page.locator('#card.open').waitFor();
+  assert.equal(await page.locator('#card .c-title').innerText(), 'singapore1234.discord.media');
+  await page.keyboard.press('Escape');
+  const au = await page.evaluate(() => {
+    const m = window.__po.views.map;
+    const q = m.project(134, -25);
+    const r = m.canvas.getBoundingClientRect();
+    return { x: r.left + q[0], y: r.top + q[1] };
+  });
+  await page.mouse.click(au.x, au.y);
+  await page.locator('#countryView').waitFor();
+  assert.match(await page.locator('#countryView').innerText(), /オーストラリア/);
+  await page.keyboard.press('Escape');
+  await page.locator('#search').fill('steam');
+  await page.waitForTimeout(300);
+  const vis = await page.evaluate(() => { const m = window.__po.views.map; return [...m.arcs.values()].filter(a => m.visible(a)).map(a => a.id).sort(); });
+  assert.deepEqual(vis, ['steam.exe|23.62.226.17', 'steamwebhelper.exe|23.59.200.146']);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('地図はホイールで 8 倍まで拡大できる', async () => {
+  const { page } = await open('static');
+  await page.keyboard.press('2');
+  await page.mouse.move(640, 400);
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -400);
+  assert.equal(await page.evaluate(() => window.__po.views.map.k), 8);
+  await page.close();
+});
+
+test('流れの図は各列の合計が一致し、箱を押すとアプリの詳細・カードが開き、帯に乗せると量が出る', async () => {
+  const { page, errors } = await open('static');
+  await page.keyboard.press('3');
+  await page.waitForTimeout(300);
+  const sums = await page.evaluate(() => {
+    const ns = [...window.__po.views.flow.nodes.values()].map(r => r.data);
+    const s = k => Math.round(ns.filter(n => n.kind === k || (k === 'peer' && n.kind === 'other')).reduce((a, n) => a + n.value, 0));
+    return [s('app'), s('country'), s('peer')];
+  });
+  assert.ok(sums[0] > 0 && sums[0] === sums[1] && sums[1] === sums[2], JSON.stringify(sums));
+  await page.locator('[data-node="a:steam"] rect').click();
+  await page.locator('#appDetail').waitFor();
+  assert.match(await page.locator('#appDetail').innerText(), /Steam/);
+  await page.locator('[data-node="p:steam.exe|23.62.226.17"] rect').click();
+  await page.locator('#card.open').waitFor();
+  assert.equal(await page.locator('#card .c-title').innerText(), 'cache4-tyo1.steamcontent.com');
+  await page.keyboard.press('Escape');
+  await page.locator('label:has(input[name=flowDir][value=up])').click();
+  await page.waitForTimeout(100);
+  const up = await page.evaluate(() => [...window.__po.views.flow.nodes.values()].filter(r => r.data.kind === 'app').reduce((a, r) => a + r.data.value, 0));
+  assert.ok(up < sums[0]);
+  const box = await page.locator('path.f-link').first().boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
+  await page.waitForTimeout(100);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
