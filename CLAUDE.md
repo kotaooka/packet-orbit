@@ -6,7 +6,7 @@ packet-orbit：PC の通信先を 3D の地球儀に光の弧で描く Windows �
 - 返答は日本語。コード内コメントは書かない。
 - 「できた」と言う前に実際に動かして確かめる（単体テスト、画面の自動テスト、手元での起動）。確かめていないものは未確認と書く。
 - 頼まれていない変更はしない。範囲外の問題は Issue に起票する（ラベル：不具合／改善）。
-- 挙動を変えたら README も同じコミットで直す。README は使う人向け、開発の手順は `docs/development.md`。
+- 挙動を変えたら README も同じコミットで直す。README は英語（`README.md`、既定）と日本語（`README.ja.md`）の 2 つで、両方を同じ内容に保つ。README は使う人向け、開発の手順は `docs/development.md`。
 - 未確認のままマージした項目は Issue（ラベル：要確認）にある。作業を始めるときに見て、確かめられるものは確かめて閉じる。
 - 画面の見た目は `design/decision.md`（B 案「軌道」、書体 Zen Kaku Gothic New＋Outfit）に従う。
 
@@ -28,5 +28,5 @@ packet-orbit：PC の通信先を 3D の地球儀に光の弧で描く Windows �
 
 ## リリース
 - 版番号は直下の `VERSION`（`x.y.z`）。`0.0.0` はリリースしない。版番号を上げた PR を main にマージすると `.github/workflows/release.yml` がテスト・ビルドして Release（win-x64 の zip）を作る。Claude はタグを作らない。
-- 紹介サイトは `site/`。main へのマージで `.github/workflows/pages.yml` が GitHub Pages に公開する（`https://kotaooka.github.io/packet-orbit/`）。
+- 紹介サイトは `site/`。英語（`site/index.html`、既定）と日本語（`site/ja/index.html`）の 2 ページで、両方を同じ内容に保つ。main へのマージで `.github/workflows/pages.yml` が GitHub Pages に公開する（`https://kotaooka.github.io/packet-orbit/`）。
 - Secrets：なし（GITHUB_TOKEN だけ）。
