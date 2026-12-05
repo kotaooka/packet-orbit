@@ -160,6 +160,28 @@ test('記録が空で始まっても、記録ができるとタイムライン�
   await page.close();
 });
 
+test('記録が短いあいだも、タイムラインの区切りは記録の間隔（10 秒）の倍数にする', async () => {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1000 } });
+  await page.clock.install();
+  await page.goto(`${base}?demo=live`);
+  await page.waitForFunction(() => window.__po && document.body.classList.contains('ready') && !document.getElementById('timeline').hidden);
+  await page.evaluate(() => {
+    const po = window.__po;
+    window.__sent = [];
+    const send = po.source.send.bind(po.source);
+    po.source.send = m => { window.__sent.push(m); return send(m); };
+    const now = Math.floor(Date.now() / 10000) * 10000;
+    po.state.history.first = now - 150000;
+    po.state.history.last = now;
+  });
+  await page.clock.fastForward(31000);
+  const m = await page.evaluate(() => window.__sent.filter(x => x.type === 'history' && x.action === 'timeline').at(-1));
+  assert.ok(m);
+  const size = (m.to - m.from) / m.bins;
+  assert.ok(Number.isInteger(size / 10000) && size >= 10000, JSON.stringify(m));
+  await page.close();
+});
+
 test('最小の窓（960×600）で凡例とカードが重ならない', async () => {
   const { page } = await open('static', { viewport: { width: 960, height: 600 } });
   await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));

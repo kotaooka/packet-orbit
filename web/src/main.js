@@ -486,9 +486,12 @@ function requestTimeline() {
     return Promise.resolve();
   }
   const from = h.first;
-  const to = h.source === 'local' ? Math.max(h.last + 10000, Date.now()) : h.last + 10000;
+  const end = h.source === 'local' ? Math.max(h.last + 10000, Date.now()) : h.last + 10000;
   const w = $('tlTrack').clientWidth || 600;
-  source.send({ type: 'history', action: 'timeline', from, to, bins: Math.max(60, Math.min(800, Math.floor(w / 2))) });
+  const most = Math.max(60, Math.min(800, Math.floor(w / 2)));
+  const size = Math.max(1, Math.ceil((end - from) / most / 10000)) * 10000;
+  const bins = Math.max(1, Math.ceil((end - from) / size));
+  source.send({ type: 'history', action: 'timeline', from, to: from + bins * size, bins });
   return new Promise(r => { tlWaiters.push(r); });
 }
 setInterval(() => { if (state.history?.source === 'local') requestTimeline(); }, 30000);
