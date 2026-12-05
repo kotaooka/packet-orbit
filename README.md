@@ -66,7 +66,7 @@ If you start it without administrator rights, it shows the Windows prompt at sta
 |---|---|---|---|
 | Download the location database (about 60 MB gzipped) | `download.db-ip.com` | To find the country and city of each peer's IP address | When you choose to download it on first run, when you press "Download / Update" in settings, and at startup 30 days after the last download |
 | Download the network owner database (about 5 MB gzipped) | `download.db-ip.com` | To find the organization (AS) that owns each peer's IP address | Right after the location database is downloaded |
-| Download yesterday's satellite image of the whole Earth (a 2048×1024 JPEG, about 0.5 MB) | `gibs.earthdata.nasa.gov` | To show yesterday's real clouds | Only when "Yesterday's real clouds" is chosen in settings: at startup and once a day. Nothing about your traffic is sent |
+| Download yesterday's satellite image of the whole Earth (a 2048×1024 JPEG, about 0.5 MB) | `gibs.earthdata.nasa.gov` | To show yesterday's real clouds | Only when "Yesterday's real clouds" is chosen in settings: at startup and once a day (before 6:00 UTC, the image from two days ago, since yesterday's is not complete yet). If it fails, the last downloaded image or the bundled clouds are used and the reason is shown in settings. Nothing about your traffic is sent |
 
 - With the default settings, only the location databases are downloaded. packet-orbit itself connects nowhere else. It never sends or looks up your peers' IP addresses, your traffic, or your recordings anywhere. Locations and network owners are looked up in the databases on your PC. There is no analytics or advertising
 - It works without the location database too. In that case it draws no arcs and shows only the list and the traffic
