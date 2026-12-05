@@ -1,10 +1,11 @@
 import { normalizeSearch } from './format.js';
+import { t, compare } from './i18n.js';
 
 const rate = f => (f.down || 0) + (f.up || 0);
 const total = f => (f.totalDown || 0) + (f.totalUp || 0);
 
 export function haystack(f) {
-  return normalizeSearch([f.appName, f.app, f.exe, f.host, f.ip, f.country, f.cc, f.city, f.region, f.asOrg, f.asn != null ? `as${f.asn}` : ''].filter(Boolean).join('\n'));
+  return normalizeSearch([f.appName, f.appNameRaw, f.app, f.exe, f.host, f.ip, f.country, f.countryRaw, f.cc,f.city, f.region, f.asOrg, f.asn != null ? `as${f.asn}` : ''].filter(Boolean).join('\n'));
 }
 
 export function matchesQuery(f, query) {
@@ -29,7 +30,7 @@ export function ranking(flows, by, mode, limit = 10) {
     e.count++;
     map.set(key, e);
   }
-  return [...map.values()].sort((a, b) => b.value - a.value || String(a.label).localeCompare(String(b.label), 'ja')).slice(0, limit);
+  return [...map.values()].sort((a, b) => b.value - a.value || compare(a.label, b.label)).slice(0, limit);
 }
 
 export function appDetail(flows, app) {
@@ -103,9 +104,9 @@ export function fmtBytes(b) {
 
 export function fmtDuration(ms) {
   const s = Math.max(0, Math.floor((ms || 0) / 1000));
-  if (s < 60) return `${s} 秒`;
-  if (s < 3600) return `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
-  return `${Math.floor(s / 3600)} 時間 ${Math.floor((s % 3600) / 60)} 分`;
+  if (s < 60) return t('dur.s', { s });
+  if (s < 3600) return t('dur.ms', { m: Math.floor(s / 60), s: s % 60 });
+  return t('dur.hm', { h: Math.floor(s / 3600), m: Math.floor((s % 3600) / 60) });
 }
 
 export function orgLabel(f) {
@@ -115,9 +116,9 @@ export function orgLabel(f) {
 
 export function cardTitle(f) {
   const title = f.host || f.ip;
-  if (f.kind === 'private') return { title, place: '同じネットワーク', sub: '家庭や職場の機器' };
-  const sub = [...new Set([f.city, f.region].filter(Boolean))].join('・');
-  return { title, place: f.country || '場所不明', sub };
+  if (f.kind === 'private') return { title, place: t('place.private'), sub: t('place.privateSub') };
+  const sub = [...new Set([f.city, f.region].filter(Boolean))].join(t('list.sep'));
+  return { title, place: f.country || t('place.unknown'), sub };
 }
 
 export function sankeyData(flows, dir = 'down', maxPeers = 15) {
@@ -136,12 +137,12 @@ export function sankeyData(flows, dir = 'down', maxPeers = 15) {
     links.set(k, l);
   };
   for (const f of live) {
-    const country = f.country || '場所不明';
+    const country = f.country || t('place.unknown');
     node(`a:${f.app}`, f.appName, 'app', { app: f.app });
     node(`c:${country}`, country, 'country', { country, flow: f });
     const peer = top.has(f.id) ? `p:${f.id}` : 'p:*';
     if (top.has(f.id)) node(peer, f.host || f.ip, 'peer', { flowId: f.id, app: f.app });
-    else node(peer, `ほか ${rest} 件`, 'other');
+    else node(peer, t('flow.more', { count: rest }), 'other');
     link(`a:${f.app}`, `c:${country}`, val(f), f.app);
     link(`c:${country}`, peer, val(f), top.has(f.id) ? f.app : null);
   }

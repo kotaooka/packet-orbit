@@ -2,6 +2,7 @@ import { sankey, sankeyLinkHorizontal } from 'd3-sankey';
 import { colorFor } from './palette.js';
 import { sankeyData } from './model.js';
 import { fmtRate, escapeHtml as h } from './format.js';
+import { t } from './i18n.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (name, attrs = {}) => {
@@ -25,14 +26,14 @@ export class FlowView {
     this.frameHooks = [];
     this.nodes = new Map();
     this.links = new Map();
-    this.svg = el('svg', { class: 'flow-svg', role: 'img', 'aria-label': 'アプリから国、相手への通信の流れ' });
+    this.svg = el('svg', { class: 'flow-svg', role: 'img', 'aria-label': t('stage.flow') });
     this.gLinks = el('g', { class: 'f-links' });
     this.gNodes = el('g', { class: 'f-nodes' });
     this.svg.append(this.gLinks, this.gNodes);
     this.el.appendChild(this.svg);
     this.empty = document.createElement('p');
     this.empty.className = 'flow-empty';
-    this.empty.textContent = '表示できる通信がありません。';
+    this.empty.textContent = t('flow.empty');
     this.empty.hidden = true;
     this.el.appendChild(this.empty);
     this.tip = document.createElement('div');
@@ -61,6 +62,11 @@ export class FlowView {
   setOrigin() {}
 
   highlightCountry(c) { this.highlightName = c?.flowsName ?? null; }
+
+  relabel() {
+    this.svg.setAttribute('aria-label', t('stage.flow'));
+    this.empty.textContent = t('flow.empty');
+  }
 
   setDir(d) { this.dir = d; this.render(); }
 

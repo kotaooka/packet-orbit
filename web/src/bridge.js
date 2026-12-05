@@ -1,4 +1,5 @@
 import { DemoSource } from './demo.js';
+import { guessLang } from './i18n.js';
 
 class HostSource {
   constructor(webview) {
@@ -26,5 +27,5 @@ export function connect(version) {
   const params = new URLSearchParams(location.search);
   const webview = window.chrome?.webview;
   if (webview && !params.has('demo')) return { source: new HostSource(webview), host: true };
-  return { source: new DemoSource(params.get('demo') || 'live', version), host: false };
+  return { source: new DemoSource(params.get('demo') || 'live', version, { lang: params.get('lang'), uiLang: params.get('ui') || guessLang(), update: params.get('update') }), host: false };
 }

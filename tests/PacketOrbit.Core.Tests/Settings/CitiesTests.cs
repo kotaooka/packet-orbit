@@ -48,4 +48,29 @@ public class CitiesTests
         Assert.Null(Cities.Find("atlantis"));
         Assert.Null(Cities.Find(null));
     }
+
+    [Fact]
+    public void どの都市にも英語の名前と国があり_日本の都市は都道府県も英語で持つ()
+    {
+        var japanese = new System.Text.RegularExpressions.Regex("[぀-ヿ㐀-鿿]");
+        foreach (var c in Cities.All)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(c.NameEn), c.Id);
+            Assert.False(string.IsNullOrWhiteSpace(c.CountryEn), c.Id);
+            Assert.False(japanese.IsMatch(c.NameEn! + c.CountryEn + c.RegionEn), c.Id);
+            Assert.Equal(c.Region is null, c.RegionEn is null);
+        }
+        var tokyo = Cities.Find("tokyo")!;
+        Assert.Equal(("Tokyo", "Japan", "Tokyo"), (tokyo.NameEn, tokyo.CountryEn, tokyo.RegionEn));
+    }
+
+    [Fact]
+    public void 状態の都市の一覧に英語の名前も入る()
+    {
+        var sent = new List<string>();
+        var c = new PacketOrbit.Core.App.HostController(new AppSettings(), "1.3.0", () => new PacketOrbit.Core.Bridge.GeoStatusDto("ready", null, null, null), () => { }, _ => { }, sent.Add, _ => { });
+        c.Handle("""{"type":"ready"}""");
+        var city = System.Text.Json.JsonDocument.Parse(sent.Last()).RootElement.GetProperty("cities").EnumerateArray().First(e => e.GetProperty("id").GetString() == "sapporo");
+        Assert.Equal(("Sapporo", "Japan", "Hokkaido"), (city.GetProperty("nameEn").GetString(), city.GetProperty("countryEn").GetString(), city.GetProperty("regionEn").GetString()));
+    }
 }

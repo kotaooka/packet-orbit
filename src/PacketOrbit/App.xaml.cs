@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Principal;
 using System.Windows;
+using PacketOrbit.Core.Settings;
+using PacketOrbit.Core.Text;
 
 namespace PacketOrbit;
 
@@ -23,9 +25,7 @@ public partial class App : Application
             }
             catch (Win32Exception)
             {
-                MessageBox.Show(
-                    "packet-orbit は、どのアプリがどこと通信しているかを Windows から受け取るために、管理者として動かす必要があります。\n\nもう一度起動して、確認の画面で「はい」を選んでください。",
-                    "packet-orbit", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(Texts.Get(StartupLanguage(), "uac.declined"), "packet-orbit", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             Shutdown();
             return;
@@ -35,7 +35,7 @@ public partial class App : Application
             _single = new Mutex(true, @"Local\packet-orbit-capture", out var first);
             if (!first)
             {
-                MessageBox.Show("packet-orbit はすでに起動しています。開いている画面を使ってください。", "packet-orbit", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(Texts.Get(StartupLanguage(), "app.alreadyRunning"), "packet-orbit", MessageBoxButton.OK, MessageBoxImage.Information);
                 Shutdown();
                 return;
             }
@@ -48,6 +48,8 @@ public partial class App : Application
         _single?.Dispose();
         base.OnExit(e);
     }
+
+    private static string StartupLanguage() => Lang.Current(new SettingsStore(AppPaths.Settings).Load().Language);
 
     public static bool IsAdministrator()
     {

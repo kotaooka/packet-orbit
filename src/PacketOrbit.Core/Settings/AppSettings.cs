@@ -15,6 +15,7 @@ public sealed class AppSettings
     public static readonly string[] AppSorts = ["rate", "name", "count"];
     public static readonly string[] Earths = ["real", "art"];
     public static readonly string[] CloudModes = ["bundled", "live", "off"];
+    public static readonly string[] Languages = ["auto", "en", "ja"];
 
     public int SchemaVersion { get; set; } = CurrentSchema;
     public string? OriginId { get; set; }
@@ -27,4 +28,7 @@ public sealed class AppSettings
     public string AppSort { get; set; } = "rate";
     public string Earth { get; set; } = "real";
     public string Clouds { get; set; } = "bundled";
+    public string Language { get; set; } = "auto";
+    public bool CheckUpdates { get; set; } = true;
+    public string? SkippedVersion { get; set; }
 }

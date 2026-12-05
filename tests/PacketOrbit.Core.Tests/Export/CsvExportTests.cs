@@ -1,3 +1,4 @@
+using PacketOrbit.Core.Text;
 using PacketOrbit.Core.Bridge;
 using PacketOrbit.Core.Export;
 
@@ -53,5 +54,29 @@ public class CsvExportTests
     {
         var bytes = CsvExport.ToFileBytes("a,b\r\n");
         Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF, (byte)'a' }, bytes[..4]);
+    }
+
+    [Fact]
+    public void 英語では見出しと国とアプリの名前と区切りを英語にする()
+    {
+        var svc = new FlowDto("svchost.exe|1.2.3.4", "svchost", "Windows のサービス", "svchost.exe", "1.2.3.4", null, [443], ["TCP"], "public",
+            "アメリカ合衆国", "Ashburn", "Virginia", 38.9, -77.4, 1, 1, 0, "US");
+        var lan = new FlowDto("chrome.exe|192.168.1.20", "chrome", "Chrome", "chrome.exe", "192.168.1.20", null, [8009], ["TCP"], "private",
+            "家庭内ネットワーク", null, null, null, null, 1, 1, 0);
+        var lines = CsvExport.Snapshot([Flow(), svc, lan], At, Tokyo, "en").Split("\r\n");
+        Assert.Equal("Time,App,Executable,Host name,IP address,Country,City,Operator,Protocol,Port,Received (B/s),Sent (B/s),Total received (B),Total sent (B),First seen", lines[0]);
+        Assert.Contains(",Japan,Tokyo,", lines[1]);
+        Assert.Contains("TCP / UDP,443 / 80,", lines[1]);
+        Assert.StartsWith("2026-12-05 12:04:05,Windows services,svchost.exe,,1.2.3.4,United States,", lines[2]);
+        Assert.Contains(",Local network,", lines[3]);
+    }
+
+    [Fact]
+    public void 日本語では今までどおりの名前を使う()
+    {
+        Assert.Equal("Windows のサービス", Names.App("svchost", "Windows のサービス", "ja"));
+        Assert.Equal("日本", Names.Country("JP", "public", "日本", "ja"));
+        Assert.Equal("Unknown location", Names.Country(null, "unknown", "場所不明", "en"));
+        Assert.Equal("Steam", Names.App("steam", "Steam", "en"));
     }
 }

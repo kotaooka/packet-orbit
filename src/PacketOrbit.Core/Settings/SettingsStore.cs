@@ -41,6 +41,11 @@ public sealed class SettingsStore(string path)
         if (earth is not null && AppSettings.Earths.Contains(earth)) s.Earth = earth;
         var clouds = Str(root["clouds"]);
         if (clouds is not null && AppSettings.CloudModes.Contains(clouds)) s.Clouds = clouds;
+        var language = Str(root["language"]);
+        if (language is not null && AppSettings.Languages.Contains(language)) s.Language = language;
+        s.CheckUpdates = Bool(root["checkUpdates"]) ?? true;
+        var skipped = Str(root["skippedVersion"]);
+        if (skipped is not null && Version.TryParse(skipped, out _)) s.SkippedVersion = skipped;
         return s;
     }
 
@@ -62,6 +67,9 @@ public sealed class SettingsStore(string path)
             ["appSort"] = settings.AppSort,
             ["earth"] = settings.Earth,
             ["clouds"] = settings.Clouds,
+            ["language"] = settings.Language,
+            ["checkUpdates"] = settings.CheckUpdates,
+            ["skippedVersion"] = settings.SkippedVersion,
         };
         var tmp = Path + ".tmp";
         File.WriteAllText(tmp, json.ToJsonString(Options));

@@ -90,7 +90,7 @@
     <h2 id="privTitle" class="reveal">Nothing about your traffic leaves your PC.</h2>
     <div class="grid3">
       <article class="point reveal"><h3>Looked up on your PC</h3><p>Countries and cities come from a location database stored on your PC. packet-orbit never asks any online service about the addresses you talk to.</p></article>
-      <article class="point reveal"><h3>One outside connection by default</h3><p>With the default settings, the only connection packet-orbit makes itself is to download the location database (about 60 MB) and the network owner database (about 5 MB) from download.db-ip.com. It asks you first. If you choose yesterday's real clouds in settings, it also downloads one satellite image a day from NASA (gibs.earthdata.nasa.gov).</p></article>
+      <article class="point reveal"><h3>Only two outside connections by default</h3><p>With the default settings, packet-orbit itself connects to only two places: download.db-ip.com, to download the location database (about 60 MB) and the network owner database (about 5 MB), which it asks you about first, and api.github.com, to check for a new version at startup (you can turn this off). Neither is sent anything about your traffic. If you choose yesterday's real clouds in settings, it also downloads one satellite image a day from NASA (gibs.earthdata.nasa.gov).</p></article>
       <article class="point reveal"><h3>Recordings stay on your PC</h3><p>Its traffic recording is kept only on your PC (7 days by default, or turn it off) and old records are deleted automatically. It sends no analytics. All of the source code is public.</p></article>
     </div>
   </div>
@@ -126,7 +126,7 @@
     <h2 id="shotTitle" class="reveal">The app</h2>
     <figure class="shot reveal">
       <video id="demo" data-src="./assets/demo.webm" poster="./assets/app.jpg" preload="none" muted loop playsinline width="1280" height="800" aria-label="packet-orbit in motion"></video>
-      <figcaption>The app running on demo data. The list on the right shows the traffic per app. The app's screens are in Japanese.</figcaption>
+      <figcaption>The app running on demo data. The list on the right shows the traffic per app.</figcaption>
     </figure>
   </div>
 </section>
@@ -140,7 +140,7 @@
     </div>
     <div class="reqs reveal">
       <h3>Requirements</h3>
-      <ul><li>Windows 11 (64-bit)</li><li>Permission to run as administrator (Windows asks at startup)</li><li>Microsoft Edge WebView2 Runtime (included with Windows 11)</li><li>The app's screens are in Japanese</li></ul>
+      <ul><li>Windows 11 (64-bit)</li><li>Permission to run as administrator (Windows asks at startup)</li><li>Microsoft Edge WebView2 Runtime (included with Windows 11)</li><li>Screens in English and Japanese (follows Windows' display language, or pick one in settings)</li></ul>
       <h3>If you see “Windows protected your PC”</h3>
       <ol><li>Click “More info”</li><li>Check that the app is packet-orbit.exe, then click “Run anyway”</li></ol>
       <p class="note">This appears because it is an unsigned app made by an individual. You can read all of its source on GitHub.</p>

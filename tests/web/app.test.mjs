@@ -29,7 +29,7 @@ before(async () => {
 after(async () => { await browser?.close(); server?.close(); });
 
 async function open(demo, opts = {}) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, ...opts });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'ja-JP', ...opts });
   const requests = [];
   const errors = [];
   page.on('request', r => requests.push(r.url()));
@@ -906,5 +906,176 @@ test('イラストの間にテーマを変えても、写実に戻すと新し�
     return g.realMat.uniforms.ambient.value;
   });
   assert.equal(r, 0.1);
+  await page.close();
+});
+
+const JA_CHARS = '[\u3040-\u30ff\u3400-\u9fff\uff01-\uff60]';
+
+async function japaneseOn(page) {
+  return page.evaluate(src => {
+    const re = new RegExp(src);
+    const bad = [];
+    const ja = e => { const j = e.closest('[lang=ja]'); return j && j !== document.documentElement; };
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const n = walk.currentNode;
+      const el = n.parentElement;
+      if (!el || ja(el) || el.closest('script,style') || !el.checkVisibility()) continue;
+      if (re.test(n.textContent)) bad.push(n.textContent.trim().slice(0, 80));
+    }
+    for (const el of document.querySelectorAll('[title],[aria-label],[placeholder]')) {
+      if (ja(el)) continue;
+      for (const a of ['title', 'aria-label', 'placeholder']) {
+        const v = el.getAttribute(a);
+        if (v && re.test(v)) bad.push(`${el.id || el.tagName} ${a}: ${v}`);
+      }
+    }
+    return [...new Set(bad)];
+  }, JA_CHARS);
+}
+
+test('英語では、どのパネルを開いても日本語の文字が出ない', async () => {
+  const { page, errors } = await open('static&lang=en');
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
+  const check = async where => assert.deepEqual(await japaneseOn(page), [], where);
+  await check('main');
+  await page.locator('#settingsBtn').click();
+  await page.locator('#settings[open]').waitFor();
+  await check('settings');
+  await page.keyboard.press('Escape');
+  await page.locator('#timeline').waitFor();
+  await page.waitForFunction(() => window.__po.tl.bins.length > 0);
+  await page.locator('#tlMenu').click();
+  await page.locator('#histDlg[open]').waitFor();
+  await check('history');
+  await page.keyboard.press('Escape');
+  await page.locator('#rankBtn').click();
+  await page.locator('#rankView').waitFor();
+  await check('rank peer');
+  await page.locator('#rankView label:has(input[value=country])').click();
+  assert.match(await page.locator('#rankView .rank-row').first().innerText(), /Japan/);
+  await page.locator('#rankView label:has(input[value=period])').click();
+  await check('rank country period');
+  await page.locator('#rankBtn').click();
+  await page.locator('#appList button[data-app=chrome]').click();
+  await page.locator('#appDetail').waitFor();
+  await check('app detail');
+  await page.locator('#appDetail [data-id="chrome.exe|104.18.32.47"]').click();
+  await page.locator('#card.open').waitFor();
+  await page.waitForTimeout(300);
+  await check('card');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__po.globe.listeners.country.forEach(fn => fn({ lat: 36, lon: 138 })));
+  await page.locator('#countryView').waitFor();
+  assert.match(await page.locator('#countryView').innerText(), /Japan/);
+  await check('country');
+  await page.keyboard.press('Escape');
+  await page.locator('#exportBtn').click();
+  await check('export menu');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('3');
+  await page.waitForTimeout(300);
+  await check('flow');
+  await page.keyboard.press('2');
+  await page.waitForTimeout(300);
+  await check('map');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('英語の初回の都市選びと位置データの確認に日本語が出ず、英語の名前で探せる', async () => {
+  const { page } = await open('first-run&lang=en');
+  await page.locator('#originDlg[open]').waitFor();
+  assert.deepEqual(await japaneseOn(page), []);
+  await page.locator('#citySearch').fill('osaka');
+  await page.locator('#cityList button[data-id=osaka]').click();
+  await page.locator('#geoDlg[open]').waitFor();
+  assert.deepEqual(await japaneseOn(page), []);
+  await page.locator('#geoNo').click();
+  assert.equal(await page.locator('#originName').innerText(), 'Osaka');
+  await page.close();
+});
+
+test('言語の設定は自動なら表示言語に合わせ、切り替えるとすぐ変わって setLanguage が送られる', async () => {
+  const { page } = await open('static', { locale: 'en-US' });
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
+  await page.close();
+  const ja = await open('static');
+  const p = ja.page;
+  assert.equal(await p.evaluate(() => document.documentElement.lang), 'ja');
+  await p.locator('#settingsBtn').click();
+  await p.locator('#settings[open]').waitFor();
+  assert.equal(await p.locator('input[name=language][value=auto]').isChecked(), true);
+  const before = await japaneseOn(p);
+  assert.ok(before.length > 5, JSON.stringify(before));
+  await p.locator('label:has(input[name=language][value=en])').click();
+  await p.waitForFunction(() => document.documentElement.lang === 'en');
+  assert.ok(await p.evaluate(() => window.__po.source.sent.some(m => m.type === 'setLanguage' && m.language === 'en')));
+  assert.deepEqual(await japaneseOn(p), []);
+  assert.match(await p.locator('#settings').innerText(), /Language/);
+  await p.keyboard.press('Escape');
+  await p.locator('#rankBtn').click();
+  await p.locator('#rankView label:has(input[value=country])').click();
+  assert.match(await p.locator('#rankView .rank-row').first().innerText(), /Japan/);
+  await p.locator('#settingsBtn').click();
+  await p.locator('label:has(input[name=language][value=ja])').click();
+  await p.waitForFunction(() => document.documentElement.lang === 'ja');
+  assert.match(await p.locator('#settings').innerText(), /言語/);
+  await p.close();
+});
+
+test('新しい版があれば上の帯の下に出て、押すと Release のページを開き、×でその版を知らせなくなる', async () => {
+  const { page } = await open('static&update=available');
+  await page.locator('#updateTag').waitFor();
+  assert.match(await page.locator('#updateTag').innerText(), /v9\.9\.9 があります/);
+  await page.locator('#updateOpen').click();
+  const opened = await page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'openUrl').map(m => m.url));
+  assert.equal(opened.length, 1);
+  assert.match(opened[0], /^https:\/\/github\.com\/kotaooka\/packet-orbit\/releases\//);
+  await page.locator('#updateDismiss').click();
+  await page.locator('#updateTag').waitFor({ state: 'hidden' });
+  assert.ok(await page.evaluate(() => window.__po.source.sent.some(m => m.type === 'skipUpdate' && m.version === '9.9.9')));
+  await page.close();
+});
+
+test('設定の「今すぐ確かめる」は確かめている間は押せず、結果を出し、自動の確認を切り替えられる', async () => {
+  const { page } = await open('static');
+  assert.equal(await page.locator('#updateTag').isVisible(), false);
+  await page.locator('#settingsBtn').click();
+  await page.locator('#settings[open]').waitFor();
+  assert.equal(await page.locator('input[name=checkUpdates][value=on]').isChecked(), true);
+  await page.locator('#updateCheck').click();
+  assert.match(await page.locator('#updateStatus').innerText(), /確かめています/);
+  assert.equal(await page.locator('#updateCheck').isDisabled(), true);
+  await page.waitForFunction(() => /最新の版です/.test(document.querySelector('#updateStatus').textContent));
+  assert.equal(await page.locator('#updateCheck').isDisabled(), false);
+  await page.locator('label:has(input[name=checkUpdates][value=off])').click();
+  assert.ok(await page.evaluate(() => window.__po.source.sent.some(m => m.type === 'setCheckUpdates' && m.on === false)));
+  await page.close();
+  const err = await open('static&update=error&lang=en');
+  await err.page.locator('#settingsBtn').click();
+  await err.page.locator('#updateCheck').click();
+  await err.page.waitForFunction(() => /Could not check/.test(document.querySelector('#updateStatus').textContent));
+  assert.equal(await err.page.locator('#updateTag').isVisible(), false);
+  await err.page.close();
+});
+
+test('英語でも 960×600 で上の帯のボタンが重ならず、新しい版の知らせも窓に収まる', async () => {
+  const { page } = await open('static&lang=en&update=available', { viewport: { width: 960, height: 600 } });
+  await page.locator('#updateTag').waitFor();
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('.bar > *, .bar-end > *')].filter(e => e.offsetParent && !e.classList.contains('bar-end')).map(e => { const r = e.getBoundingClientRect(); return { id: e.id || e.className, l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
+  for (const b of boxes) assert.ok(b.l >= 0 && b.r <= 960, JSON.stringify(b));
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    assert.ok(a.r <= b.l + 0.5 || b.r <= a.l + 0.5 || a.b <= b.t || b.b <= a.t, `${JSON.stringify(a)} ${JSON.stringify(b)}`);
+  }
+  const tag = await page.locator('#updateTag').boundingBox();
+  assert.ok(tag.x >= 0 && tag.x + tag.width <= 960, JSON.stringify(tag));
+  await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
+  await page.locator('#card.open').waitFor();
+  await page.waitForTimeout(400);
+  const [l, c] = await Promise.all([page.locator('#legend').boundingBox(), page.locator('#card').boundingBox()]);
+  assert.ok(c.x + c.width <= l.x || c.y >= l.y + l.height, `legend ${JSON.stringify(l)} card ${JSON.stringify(c)}`);
+  assert.ok(l.y + l.height <= 600 && c.y + c.height <= 600);
   await page.close();
 });

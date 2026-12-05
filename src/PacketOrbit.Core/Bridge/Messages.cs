@@ -21,14 +21,17 @@ public sealed record SnapshotMessage(DateTimeOffset At, OriginDto? Origin, Total
     public string Type => "snapshot";
 }
 
-public sealed record CityDto(string Id, string Name, string Country, string? Region, double Lat, double Lon);
+public sealed record CityDto(string Id, string Name, string Country, string? Region, double Lat, double Lon, string? NameEn = null, string? CountryEn = null, string? RegionEn = null);
 
 public sealed record GeoStatusDto(string Status, string? Updated, double? Progress, string? Message);
+
+public sealed record UpdateDto(string Status, string? Version, string? Url, string? Reason);
 
 public sealed record HistoryStateDto(int Days, string Source, string? FileName, long SizeBytes, long? First, long? Last);
 
 public sealed record StateMessage(string Version, string Theme, string? OriginId, bool NeedsOrigin, GeoStatusDto Geo, IReadOnlyList<CityDto> Cities,
-    string View = "globe", HistoryStateDto? History = null, string AppSort = "rate", string Earth = "real", string Clouds = "bundled", string? CloudNote = null)
+    string View = "globe", HistoryStateDto? History = null, string AppSort = "rate", string Earth = "real", string Clouds = "bundled", string? CloudNote = null,
+    string Language = "auto", string Lang = "ja", bool CheckUpdates = true, string? SkippedVersion = null, UpdateDto? Update = null)
 {
     public string Type => "state";
 }

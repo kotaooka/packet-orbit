@@ -1,3 +1,4 @@
+using PacketOrbit.Core.Text;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
@@ -41,7 +42,7 @@ public sealed class GeoDbUpdater(HttpClient http, string dir, TimeProvider time,
         if (picked == default)
         {
             response?.Dispose();
-            throw new HttpRequestException("位置データのファイルが見つかりませんでした", null, HttpStatusCode.NotFound);
+            throw new HttpRequestException(Texts.Get("en", "geo.notFound"), null, HttpStatusCode.NotFound);
         }
         var final = Path.Combine(dir, FileNameFor(kind, picked.Year, picked.Month));
         var part = final + ".part";
@@ -55,7 +56,7 @@ public sealed class GeoDbUpdater(HttpClient http, string dir, TimeProvider time,
                 await using var gz = new GZipStream(counting, CompressionMode.Decompress);
                 await using (var dst = File.Create(part)) await gz.CopyToAsync(dst, ct);
             }
-            if (!HasMetadata(part)) throw new InvalidDataException("取得したファイルが位置データの形式ではありません");
+            if (!HasMetadata(part)) throw new TextException("geo.badFile");
             beforeReplace?.Invoke();
             File.Move(part, final, overwrite: true);
             progress?.Report(1.0);

@@ -1,3 +1,4 @@
+using PacketOrbit.Core.Text;
 using System.Text;
 using Microsoft.Extensions.Time.Testing;
 using PacketOrbit.Core.Bridge;
@@ -218,7 +219,7 @@ public sealed class HistoryTests : IDisposable
     [InlineData("not json")]
     public void 形式の違うファイルは分かる言葉の例外にする(string text)
     {
-        var ex = Assert.Throws<InvalidDataException>(() => HistoryFile.Read(new MemoryStream(Encoding.UTF8.GetBytes(text))));
+        var ex = Assert.Throws<TextException>(() => HistoryFile.Read(new MemoryStream(Encoding.UTF8.GetBytes(text))));
         Assert.False(string.IsNullOrWhiteSpace(ex.Message));
     }
 

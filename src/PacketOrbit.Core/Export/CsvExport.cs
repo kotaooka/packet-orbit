@@ -1,24 +1,28 @@
 using System.Globalization;
 using System.Text;
 using PacketOrbit.Core.Bridge;
+using PacketOrbit.Core.Text;
 
 namespace PacketOrbit.Core.Export;
 
 public static class CsvExport
 {
-    public static readonly string[] Header =
-        ["時刻", "アプリ", "実行ファイル", "ホスト名", "IP アドレス", "国", "都市", "運営元", "方式", "ポート", "受信（B/s）", "送信（B/s）", "通算の受信（B）", "通算の送信（B）", "最初に確認した時刻"];
+    private static readonly string[] HeaderKeys =
+        ["csv.time", "csv.app", "csv.exe", "csv.host", "csv.ip", "csv.country", "csv.city", "csv.org", "csv.proto", "csv.port", "csv.downRate", "csv.upRate", "csv.totalDown", "csv.totalUp", "csv.firstSeen"];
 
-    public static string Snapshot(IEnumerable<FlowDto> flows, DateTimeOffset at, TimeZoneInfo zone)
+    public static string[] Header(string lang = "ja") => HeaderKeys.Select(k => Texts.Get(lang, k)).ToArray();
+
+    public static string Snapshot(IEnumerable<FlowDto> flows, DateTimeOffset at, TimeZoneInfo zone, string lang = "ja")
     {
         var sb = new StringBuilder();
-        Line(sb, Header);
+        var sep = Texts.Get(lang, "list.sep");
+        Line(sb, Header(lang));
         foreach (var f in flows)
         {
             Line(sb,
             [
-                Time(at, zone), f.AppName, f.Exe, f.Host, f.Ip, f.Country, f.City, Org(f.Asn, f.AsOrg),
-                string.Join("・", f.Protos), string.Join("・", f.Ports.Select(p => p.ToString(CultureInfo.InvariantCulture))),
+                Time(at, zone), Names.App(f.App, f.AppName, lang), f.Exe, f.Host, f.Ip, Names.Country(f.Cc, f.Kind, f.Country, lang), f.City, Org(f.Asn, f.AsOrg),
+                string.Join(sep, f.Protos), string.Join(sep, f.Ports.Select(p => p.ToString(CultureInfo.InvariantCulture))),
                 Num(f.Down), Num(f.Up), Num(f.TotalDown), Num(f.TotalUp), f.FirstSeen == default ? null : Time(f.FirstSeen, zone),
             ]);
         }

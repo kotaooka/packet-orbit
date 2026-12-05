@@ -1,3 +1,4 @@
+using PacketOrbit.Core.Text;
 using System.Globalization;
 
 namespace PacketOrbit.Core.Clouds;
@@ -70,14 +71,14 @@ public sealed class CloudFetcher(HttpClient http, string dir, TimeProvider time)
         Span<byte> tail = stackalloc byte[2];
         using (var fs = File.OpenRead(path))
         {
-            if (fs.Length < 5) throw new InvalidDataException("取得したファイルが画像ではありません");
+            if (fs.Length < 5) throw new TextException("clouds.notImage");
             fs.ReadExactly(head);
             fs.Seek(-2, SeekOrigin.End);
             fs.ReadExactly(tail);
         }
         if (head[0] != 0xFF || head[1] != 0xD8 || head[2] != 0xFF || tail[0] != 0xFF || tail[1] != 0xD9)
-            throw new InvalidDataException("取得したファイルが画像ではありません");
-        if (info.Length < MinBytes) throw new InvalidDataException("画像がほとんど空でした");
+            throw new TextException("clouds.notImage");
+        if (info.Length < MinBytes) throw new TextException("clouds.empty");
     }
 
     private static void TryDelete(string path)
