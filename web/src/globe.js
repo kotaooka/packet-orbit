@@ -4,6 +4,7 @@ import { feature } from 'topojson-client';
 import { geoEquirectangular, geoPath, geoGraticule10 } from 'd3-geo';
 import { colorFor } from './palette.js';
 import { subsolar, nightShapes, isNight, CITY_LIGHTS } from './sun.js';
+import { cloudAlpha } from './clouds.js';
 
 const D = Math.PI / 180;
 const FADE_AFTER = 10;
@@ -17,13 +18,67 @@ export function ll2v(lat, lon, r = 1) {
 const THEMES = {
   dark: {
     sea: ['#191A4C', '#121238'], landGlow: 'rgba(124,140,255,.25)', land: '#2F3170', coast: 'rgba(170,176,255,.55)', grat: 'rgba(170,176,255,.08)',
-    atmosphere: '#8E9BFF', atmoK: 0.75, ambient: 0.9, key: 1.6, origin: '#FFFFFF', additive: true, glow: 0.14, night: ['rgba(3,2,20,.16)', 'rgba(3,2,20,.2)', 'rgba(3,2,20,.22)'], light: 'rgba(255,236,170,1)', lightMid: 'rgba(255,214,120,.45)', hiFill: 'rgba(124,140,255,.35)', hiLine: '#C9CFFF',
+    atmosphere: '#8E9BFF', atmoK: 0.75, ambient: 0.9, key: 1.6, origin: '#FFFFFF', additive: true, glow: 0.14, realAmbient: 0.05, rimK: 0.55, realAtmo: '#5E9BFF', realAtmoK: 0.5, night: ['rgba(3,2,20,.16)', 'rgba(3,2,20,.2)', 'rgba(3,2,20,.22)'], light: 'rgba(255,236,170,1)', lightMid: 'rgba(255,214,120,.45)', hiFill: 'rgba(124,140,255,.35)', hiLine: '#C9CFFF',
   },
   light: {
     sea: ['#E4E0F8', '#F4F2FD'], landGlow: 'rgba(138,124,255,.18)', land: '#CDC6EE', coast: 'rgba(110,96,220,.5)', grat: 'rgba(90,76,200,.08)',
-    atmosphere: '#8A7CFF', atmoK: 0.55, ambient: 1.6, key: 1.1, origin: '#2A2370', additive: false, glow: 0.1, night: ['rgba(40,30,110,.05)', 'rgba(40,30,110,.07)', 'rgba(40,30,110,.08)'], light: 'rgba(255,190,90,1)', lightMid: 'rgba(255,170,60,.4)', hiFill: 'rgba(138,124,255,.3)', hiLine: '#5B4BE0',
+    atmosphere: '#8A7CFF', atmoK: 0.55, ambient: 1.6, key: 1.1, origin: '#2A2370', additive: false, glow: 0.1, realAmbient: 0.1, rimK: 0.35, realAtmo: '#6E8CFF', realAtmoK: 0.45, night: ['rgba(40,30,110,.05)', 'rgba(40,30,110,.07)', 'rgba(40,30,110,.08)'], light: 'rgba(255,190,90,1)', lightMid: 'rgba(255,170,60,.4)', hiFill: 'rgba(138,124,255,.3)', hiLine: '#5B4BE0',
   },
 };
+
+const REAL_VS = 'varying vec2 vUv; varying vec3 vN; varying vec3 vP; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }';
+const REAL_FS = `uniform sampler2D dayMap; uniform sampler2D nightMap; uniform sampler2D maskMap; uniform sampler2D overlay; uniform vec3 lightDir; uniform vec3 atmo; uniform float ambient; uniform float rimK;
+varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+void main(){
+  vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vP); vec3 l = normalize(lightDir);
+  float d = dot(n, l);
+  vec3 day = texture2D(dayMap, vUv).rgb;
+  vec3 night = texture2D(nightMap, vUv).rgb;
+  float ocean = 1.0 - texture2D(maskMap, vUv).r;
+  float lit = pow(max(d, 0.0), 0.75);
+  vec3 col = day * mix(1.0, 1.9, ocean) * (ambient + 1.75 * lit) + vec3(0.012, 0.03, 0.075) * lit;
+  col += pow(night, vec3(1.3)) * 1.8 * (1.0 - smoothstep(-0.15, 0.1, d));
+  vec3 h = normalize(l + v);
+  float nh = max(dot(n, h), 0.0);
+  col += vec3(1.0, 0.95, 0.85) * ocean * smoothstep(0.0, 0.2, d) * pow(nh, 900.0) * 0.22;
+  col += atmo * pow(1.0 - max(dot(n, v), 0.0), 3.0) * rimK * (0.15 + 0.85 * smoothstep(-0.2, 0.4, d));
+  vec4 o = texture2D(overlay, vUv);
+  col = mix(col, o.rgb, o.a);
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}`;
+const CLOUD_FS = `uniform sampler2D map; uniform vec3 lightDir; uniform float k;
+varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+void main(){
+  float a = texture2D(map, vec2(vUv.x, 1.0 - vUv.y)).r;
+  float lit = smoothstep(-0.15, 0.25, dot(normalize(vN), normalize(lightDir)));
+  gl_FragColor = vec4(mix(vec3(0.015, 0.015, 0.03), vec3(1.0), lit), a * k * mix(0.55, 1.0, lit));
+  #include <colorspace_fragment>
+}`;
+const GLOW_FS = `uniform vec3 pole; uniform vec3 center; varying vec3 vP;
+void main(){
+  vec3 d = normalize(vP);
+  float b = asin(clamp(dot(d, pole), -1.0, 1.0));
+  float c = dot(normalize(d - pole * dot(d, pole)), center);
+  float band = exp(-pow(b / (0.09 + 0.1 * max(c, 0.0)), 2.0)) * (0.35 + 0.65 * pow(0.5 + 0.5 * c, 2.0));
+  float rift = 1.0 - 0.55 * exp(-pow(b / 0.02, 2.0)) * smoothstep(0.2, 0.9, c);
+  gl_FragColor = vec4(vec3(0.62, 0.66, 0.85) * band * rift * 0.075, 1.0);
+}`;
+const GAL_POLE = ll2v(27.13, 192.86 - 360).normalize();
+const GAL_CENTER = ll2v(-28.94, 266.4 - 360).normalize();
+
+const NO_SUN = new THREE.Vector3(-1, 0.6, 1.6).normalize();
+
+function loadImage(src) {
+  return new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ng(new Error(`load ${src}`)); im.src = src; });
+}
+
+function pixels(img, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, w, h);
+  return g.getImageData(0, 0, w, h).data;
+}
 
 function dotTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -35,8 +90,15 @@ function dotTexture() {
 }
 
 export class Globe {
-  constructor(container, { theme = 'dark', reducedMotion = false, landUrl = './land.json', viewOffsetX = 0.12, interactive = true, zoom = true, daylight = false, effects = false } = {}) {
+  constructor(container, { theme = 'dark', reducedMotion = false, landUrl = './land.json', viewOffsetX = 0.12, interactive = true, zoom = true, daylight = false, effects = false, earth = 'art', clouds = 'off', assetBase = './assets/earth/' } = {}) {
     this.daylight = daylight;
+    this.earthMode = earth;
+    this.cloudMode = clouds;
+    this.cloudSrc = null;
+    this.assetBase = assetBase;
+    this.loadImage = loadImage;
+    this.cloudGen = 0;
+    this.lightDir = new THREE.Vector3();
     this.effects = effects;
     this.ripples = [];
     this.seenIds = new Set();
@@ -50,7 +112,7 @@ export class Globe {
     this.filter = null;
     this.selected = null;
     this.origin = null;
-    this.listeners = { select: [], country: [] };
+    this.listeners = { select: [], country: [], earth: [] };
     this.dot = dotTexture();
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -75,6 +137,8 @@ export class Globe {
     this.scene.add(this.ambient);
     this.sun = daylight ? subsolar() : null;
     this.ready = this.loadLand(landUrl).then(() => { this.buildEarth(); this.applyTheme(); });
+    this.earthReady = this.ready.then(() => this.applyEarth());
+    this.cloudsReady = this.earthReady.then(() => this.applyClouds());
     if (daylight) setInterval(() => this.setSunTime(new Date()), 60000);
     this.raycaster = new THREE.Raycaster();
     this.clock = new THREE.Clock();
@@ -106,6 +170,202 @@ export class Globe {
     this.group.add(new THREE.Mesh(new THREE.SphereGeometry(1.16, 96, 64), this.atmoMat));
     this.originGroup = new THREE.Group();
     this.group.add(this.originGroup);
+    this.cloudMat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: null }, lightDir: { value: this.lightDir }, k: { value: 0.78 } },
+      vertexShader: REAL_VS, fragmentShader: CLOUD_FS, transparent: true, depthWrite: false,
+    });
+    this.clouds = new THREE.Mesh(new THREE.SphereGeometry(1.008, 128, 96), this.cloudMat);
+    this.clouds.visible = false;
+    this.clouds.renderOrder = 1;
+    this.group.add(this.clouds);
+    this.buildSpace();
+  }
+
+  buildSpace() {
+    let seed = 20250320;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
+    const e2 = new THREE.Vector3().crossVectors(GAL_POLE, GAL_CENTER).normalize();
+    const R = 45;
+    const tint = () => { const k = rnd(); return k < 0.12 ? [1, 0.82, 0.62] : k < 0.3 ? [1, 0.94, 0.84] : k < 0.85 ? [0.96, 0.97, 1] : [0.78, 0.85, 1]; };
+    const layer = (n, size, pick, bright) => {
+      const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const v = pick();
+        pos.set([v.x * R, v.y * R, v.z * R], i * 3);
+        const k = bright(), c = tint();
+        col.set([c[0] * k, c[1] * k, c[2] * k], i * 3);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const m = new THREE.PointsMaterial({ size: size * this.renderer.getPixelRatio(), sizeAttenuation: false, vertexColors: true, map: this.dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      return new THREE.Points(g, m);
+    };
+    const anywhere = () => new THREE.Vector3(gauss(), gauss(), gauss()).normalize();
+    const milky = () => {
+      for (;;) {
+        const l = (rnd() * 2 - 1) * Math.PI;
+        if (rnd() > 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.cos(l), 2)) continue;
+        const b = gauss() * (0.05 + 0.07 * Math.max(0, Math.cos(l)));
+        if (Math.abs(b) < 0.025 && Math.cos(l) > 0.3 && rnd() < 0.6) continue;
+        return GAL_CENTER.clone().multiplyScalar(Math.cos(l)).addScaledVector(e2, Math.sin(l)).multiplyScalar(Math.cos(b)).addScaledVector(GAL_POLE, Math.sin(b)).normalize();
+      }
+    };
+    this.space = new THREE.Group();
+    this.space.add(new THREE.Mesh(new THREE.SphereGeometry(R + 2, 64, 32), new THREE.ShaderMaterial({
+      uniforms: { pole: { value: GAL_POLE }, center: { value: GAL_CENTER } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: GLOW_FS, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true,
+    })));
+    this.space.add(layer(14000, 1.1, milky, () => 0.12 + rnd() * 0.22));
+    this.space.add(layer(3200, 1.3, anywhere, () => 0.3 + Math.pow(rnd(), 3) * 0.6));
+    this.space.add(layer(700, 2, anywhere, () => 0.55 + rnd() * 0.45));
+    this.space.add(layer(90, 2.8, anywhere, () => 0.8 + rnd() * 0.2));
+    this.space.renderOrder = -1;
+    this.space.visible = false;
+    this.scene.add(this.space);
+  }
+
+  applyAtmo() {
+    const t = THEMES[this.theme], real = this.earthMode === 'real' && !!this.realMat;
+    this.atmoMat.uniforms.c.value.set(real ? t.realAtmo : t.atmosphere);
+    this.atmoMat.uniforms.k.value = this.atmoBase = real ? t.realAtmoK : t.atmoK;
+  }
+
+  updateSpace() {
+    if (!this.space) return;
+    this.applyAtmo();
+    const on = this.earthMode === 'real' && !!this.realMat && this.theme === 'dark';
+    this.space.visible = on;
+    this.el.dataset.space = on && this.active !== false ? 'on' : 'off';
+  }
+
+  async loadReal() {
+    if (this.realMat) return;
+    this.realLoading ||= (async () => {
+      const loader = new THREE.TextureLoader();
+      const [day, night] = await Promise.all(['day.jpg', 'night.jpg'].map(f => loader.loadAsync(this.assetBase + f)));
+      for (const t of [day, night]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.renderer.capabilities.getMaxAnisotropy(); }
+      const W = 2048, H = 1024;
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      ctx.beginPath(); geoPath(geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, H / 2]), ctx)(this.land);
+      ctx.fillStyle = '#fff'; ctx.fill();
+      const mask = new THREE.CanvasTexture(cv);
+      this.dayImage = day.image;
+      this.realMat = new THREE.ShaderMaterial({
+        uniforms: {
+          dayMap: { value: day }, nightMap: { value: night }, maskMap: { value: mask }, overlay: { value: this.paintOverlay() },
+          lightDir: { value: this.lightDir }, atmo: { value: new THREE.Color() }, ambient: { value: 0.05 }, rimK: { value: 0.5 },
+        },
+        vertexShader: REAL_VS, fragmentShader: REAL_FS,
+      });
+      this.applyRealTheme();
+    })().catch(e => { this.realLoading = null; throw e; });
+    await this.realLoading;
+  }
+
+  applyRealTheme() {
+    if (!this.realMat) return;
+    const t = THEMES[this.theme];
+    this.realMat.uniforms.atmo.value.set(t.atmosphere);
+    this.realMat.uniforms.ambient.value = t.realAmbient;
+    this.realMat.uniforms.rimK.value = t.rimK;
+  }
+
+  paintOverlay() {
+    const old = this.realMat?.uniforms.overlay.value;
+    const t = THEMES[this.theme];
+    const W = this.highlight ? 4096 : 2, H = this.highlight ? 2048 : 1;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    if (this.highlight) {
+      const ctx = cv.getContext('2d');
+      const path = geoPath(geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, H / 2]), ctx);
+      ctx.beginPath(); path(this.highlight); ctx.fillStyle = t.hiFill; ctx.fill();
+      ctx.filter = 'blur(6px)'; ctx.lineWidth = 10; ctx.strokeStyle = t.hiLine; ctx.stroke();
+      ctx.filter = 'none'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (this.realMat) { this.realMat.uniforms.overlay.value = tex; old?.dispose(); }
+    return tex;
+  }
+
+  setEarth(mode) {
+    if (mode !== 'real' && mode !== 'art') return;
+    this.earthMode = mode;
+    this.earthReady = this.ready.then(() => this.applyEarth());
+    this.cloudsReady = this.earthReady.then(() => this.applyClouds());
+  }
+
+  async applyEarth() {
+    const mode = this.earthMode;
+    if (mode === 'real') {
+      try { await this.loadReal(); } catch (e) {
+        console.warn(e);
+        if (this.earthMode !== mode) return;
+        this.earthMode = 'art';
+        for (const fn of this.listeners.earth) fn('art');
+        return this.applyEarth();
+      }
+      if (this.earthMode !== mode) return;
+      this.paintOverlay();
+      this.applyRealTheme();
+      this.earth.material = this.realMat;
+      this.earthMat.map?.dispose(); this.earthMat.map = null;
+      this.updateSpace();
+    } else {
+      this.repaint();
+      this.earth.material = this.earthMat;
+      this.updateSpace();
+    }
+  }
+
+  setClouds(mode, src = null) {
+    if (!['bundled', 'live', 'off'].includes(mode)) return;
+    this.cloudMode = mode;
+    if (src !== undefined) this.cloudSrc = mode === 'live' ? src : null;
+    this.cloudsReady = this.earthReady.then(() => this.applyClouds());
+  }
+
+  async applyClouds() {
+    const gen = ++this.cloudGen;
+    const bundled = this.assetBase + 'clouds.jpg';
+    const real = this.earthMode === 'real' && this.realMat;
+    const src = this.cloudMode === 'live' && this.cloudSrc ? this.cloudSrc : bundled;
+    if (!real || this.cloudMode === 'off') { this.clouds.visible = false; return; }
+    if (this.cloudLoaded !== src) {
+      try {
+        const img = await this.loadImage(src);
+        if (gen !== this.cloudGen) return;
+        const W = 2048, H = 1024;
+        this.dayPixels ||= pixels(this.dayImage, W, H);
+        const a = cloudAlpha(pixels(img, W, H), this.dayPixels);
+        const tex = new THREE.DataTexture(a, W, H, THREE.RedFormat, THREE.UnsignedByteType);
+        Object.assign(tex, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, needsUpdate: true });
+        this.cloudMat.uniforms.map.value?.dispose();
+        this.cloudMat.uniforms.map.value = tex;
+        this.cloudLoaded = src;
+      } catch (e) {
+        console.warn(e);
+        if (gen !== this.cloudGen) return;
+        if (src !== bundled) { if (this.cloudSrc === src) this.cloudSrc = null; return this.applyClouds(); }
+        this.clouds.visible = false;
+        return;
+      }
+    }
+    this.cloudDrift = src === bundled;
+    if (!this.cloudDrift) this.clouds.rotation.y = 0;
+    this.clouds.visible = this.earthMode === 'real' && this.cloudMode !== 'off';
+  }
+
+  repaint() {
+    if (this.earthMode === 'real' && this.realMat) { this.paintOverlay(); return; }
+    this.earthMat.map?.dispose();
+    this.earthMat.map = this.paintTexture(THEMES[this.theme]);
+    this.earthMat.needsUpdate = true;
   }
 
   paintTexture(t) {
@@ -149,14 +409,11 @@ export class Globe {
 
   applyTheme() {
     const t = THEMES[this.theme];
-    this.earthMat.map?.dispose();
-    this.earthMat.map = this.paintTexture(t);
-    this.earthMat.needsUpdate = true;
+    if (this.earthMode !== 'real' || !this.realMat) this.repaint(); else { this.paintOverlay(); this.applyRealTheme(); }
+    this.updateSpace();
     this.ambient.intensity = t.ambient;
     this.keyLight.intensity = t.key;
-    this.atmoMat.uniforms.c.value.set(t.atmosphere);
-    this.atmoMat.uniforms.k.value = t.atmoK;
-    this.atmoBase = t.atmoK;
+    this.applyAtmo();
     this.atmoMat.blending = t.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
     this.atmoMat.needsUpdate = true;
     for (const arc of this.arcs.values()) this.disposeArc(arc);
@@ -258,11 +515,8 @@ export class Globe {
   setSunTime(date) {
     if (!this.daylight) return;
     this.sun = subsolar(date);
-    this.ready.then(() => {
-      this.earthMat.map?.dispose();
-      this.earthMat.map = this.paintTexture(THEMES[this.theme]);
-      this.earthMat.needsUpdate = true;
-    });
+    if (this.earthMode === 'real') return;
+    this.ready.then(() => this.repaint());
   }
 
   addRipple(arc) {
@@ -338,11 +592,7 @@ export class Globe {
 
   highlightCountry(country) {
     this.highlight = country || null;
-    this.ready.then(() => {
-      this.earthMat.map?.dispose();
-      this.earthMat.map = this.paintTexture(THEMES[this.theme]);
-      this.earthMat.needsUpdate = true;
-    });
+    this.ready.then(() => this.repaint());
   }
 
   select(id, { silent = false } = {}) {
@@ -351,7 +601,7 @@ export class Globe {
     this.emitSelect(next);
   }
 
-  setActive(v) { this.active = v; if (v) this.resize(); }
+  setActive(v) { this.active = v; if (v) this.resize(); this.updateSpace(); }
 
   emitSelect(id) {
     this.selected = id;
@@ -465,6 +715,9 @@ export class Globe {
       this.pulse += (this.pulseTarget - this.pulse) * Math.min(1, dt * 0.6);
       this.atmoMat.uniforms.k.value = this.atmoBase * (0.78 + 0.5 * this.pulse);
     } else if (this.atmoMat && this.atmoBase != null) this.atmoMat.uniforms.k.value = this.atmoBase;
+    if (this.sun) this.lightDir.copy(ll2v(this.sun.lat, this.sun.lon)).normalize();
+    else this.lightDir.copy(NO_SUN).applyQuaternion(this.camera.quaternion);
+    if (this.clouds?.visible && this.cloudDrift && !this.reducedMotion) this.clouds.rotation.y += dt * 0.003;
     for (const fn of this.frameHooks || []) fn();
     this.renderer.render(this.scene, this.camera);
     requestAnimationFrame(this.loop);

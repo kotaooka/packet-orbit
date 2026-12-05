@@ -99,6 +99,26 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void 地球の見た目と雲を保存して読み込める()
+    {
+        var store = new SettingsStore(PathOf);
+        store.Save(new AppSettings { Earth = "art", Clouds = "live" });
+        var s = store.Load();
+        Assert.Equal(("art", "live"), (s.Earth, s.Clouds));
+    }
+
+    [Theory]
+    [InlineData("""{"schemaVersion":2,"theme":"dark"}""")]
+    [InlineData("""{"earth":"photo","clouds":"storm"}""")]
+    [InlineData("""{"earth":1,"clouds":true}""")]
+    public void 地球の見た目と雲が無いか決まった値以外なら写実と同梱の雲にする(string json)
+    {
+        File.WriteAllText(PathOf, json);
+        var s = new SettingsStore(PathOf).Load();
+        Assert.Equal(("real", "bundled"), (s.Earth, s.Clouds));
+    }
+
+    [Fact]
     public void 版1の設定ファイルは記録7日と地球儀の表示で読む()
     {
         File.WriteAllText(PathOf, """{"schemaVersion":1,"originId":"tokyo","theme":"dark"}""");

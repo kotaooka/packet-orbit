@@ -27,6 +27,7 @@ public sealed class HostController(
     public event Action<string>? ThemeChanged;
 
     public event Action? HistoryChanged;
+    public event Action? CloudsChanged;
 
     public void Handle(string json) => _ = HandleAsync(json);
 
@@ -91,6 +92,23 @@ public sealed class HostController(
                     SendState();
                 }
                 break;
+            case "setEarth":
+                if (Str(msg, "earth") is { } earth && AppSettings.Earths.Contains(earth) && earth != settings.Earth)
+                {
+                    settings.Earth = earth;
+                    save(settings);
+                    SendState();
+                }
+                break;
+            case "setClouds":
+                if (Str(msg, "clouds") is { } clouds && AppSettings.CloudModes.Contains(clouds) && clouds != settings.Clouds)
+                {
+                    settings.Clouds = clouds;
+                    save(settings);
+                    CloudsChanged?.Invoke();
+                    SendState();
+                }
+                break;
             case "setHistory":
                 if (Int(msg, "days") is { } days && AppSettings.HistoryChoices.Contains(days))
                 {
@@ -132,7 +150,7 @@ public sealed class HostController(
     }
 
     public void SendState() =>
-        send(Messages.ToJson(new StateMessage(version, settings.Theme, settings.OriginId, Origin is null, geo(), CityList, settings.View, HistoryState(), settings.AppSort)));
+        send(Messages.ToJson(new StateMessage(version, settings.Theme, settings.OriginId, Origin is null, geo(), CityList, settings.View, HistoryState(), settings.AppSort, settings.Earth, settings.Clouds, _s.CloudNote())));
 
     private HistoryStateDto HistoryState()
     {

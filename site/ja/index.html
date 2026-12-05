@@ -6,10 +6,22 @@
 <title>packet-orbit — PC の通信先を、地球儀の光の弧で</title>
 <meta name="description" content="packet-orbit は、Windows の PC がいま世界のどこと通信しているかを、アプリごとの色の光の弧で 3D の地球儀に描くアプリです。通信の情報は PC の外に出しません。">
 <meta name="color-scheme" content="light dark">
-<meta property="og:title" content="packet-orbit">
-<meta property="og:description" content="PC の通信先を、地球儀の光の弧で。">
-<meta property="og:image" content="https://kotaooka.github.io/packet-orbit/assets/app.jpg">
+<meta property="og:site_name" content="packet-orbit">
+<meta property="og:title" content="packet-orbit — PC の通信先を、地球儀の光の弧で">
+<meta property="og:description" content="PC がいま世界のどこと通信しているかを、アプリごとの色の光の弧で 3D の地球儀に描く、無料の Windows アプリ。通信の情報は PC の外に出しません。">
+<meta property="og:url" content="https://kotaooka.github.io/packet-orbit/ja/">
+<meta property="og:image" content="https://kotaooka.github.io/packet-orbit/assets/og-ja.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="東京から世界のサーバーへ、色とりどりの光の弧がのびる写実の地球儀">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="packet-orbit — PC の通信先を、地球儀の光の弧で">
+<meta name="twitter:description" content="PC がいま世界のどこと通信しているかを、光の弧で 3D の地球儀に描く、無料の Windows アプリ。">
+<meta name="twitter:image" content="https://kotaooka.github.io/packet-orbit/assets/og-ja.jpg">
+<meta name="twitter:image:alt" content="東京から世界のサーバーへ、色とりどりの光の弧がのびる写実の地球儀">
 <link rel="alternate" hreflang="en" href="https://kotaooka.github.io/packet-orbit/">
 <link rel="alternate" hreflang="ja" href="https://kotaooka.github.io/packet-orbit/ja/">
 <link rel="canonical" href="https://kotaooka.github.io/packet-orbit/ja/">
@@ -78,7 +90,7 @@
     <h2 id="privTitle" class="reveal">通信の情報は、PC の外に出しません。</h2>
     <div class="grid3">
       <article class="point reveal"><h3>調べるのは PC の中だけ</h3><p>相手の国と都市は、PC に取り込んだ位置データの中から探します。どのアドレスと通信したかを、どこかに問い合わせることはありません。</p></article>
-      <article class="point reveal"><h3>外への接続は 1 つだけ</h3><p>packet-orbit 自身が外へつなぐのは、位置データ（約 60 MB）と運営元のデータ（約 5 MB）を download.db-ip.com から取り込むときだけです。取り込むかどうかは最初に確かめます。</p></article>
+      <article class="point reveal"><h3>既定では外への接続は 1 つだけ</h3><p>既定の設定で packet-orbit 自身が外へつなぐのは、位置データ（約 60 MB）と運営元のデータ（約 5 MB）を download.db-ip.com から取り込むときだけです。取り込むかどうかは最初に確かめます。設定で「昨日の実際の雲」を選ぶと、NASA（gibs.earthdata.nasa.gov）から衛星画像を 1 日 1 枚取得します。</p></article>
       <article class="point reveal"><h3>記録は PC の中だけ</h3><p>通信の記録は PC の中にだけ保存し（既定で 7 日分。記録しない設定もあります）、期間を過ぎると自動で消えます。解析のための情報は送りません。ソースコードはすべて公開しています。</p></article>
     </div>
   </div>
@@ -103,7 +115,7 @@
       <article class="point reveal"><h3>過去の通信を再生</h3><p>通信を 10 秒ごとにまとめて PC の中に記録します（既定で 7 日分）。タイムラインで時刻を選ぶと、その時刻の通信を再生します。JSON や CSV でも書き出せます。</p></article>
       <article class="point reveal"><h3>通信の詳しい中身</h3><p>見出しはホスト名。国と都市、直近 60 秒の折れ線、通算の量、相手の運営元、アプリの実行ファイルの場所と署名まで確かめられます。</p></article>
       <article class="point reveal"><h3>探す・並べる</h3><p>アプリ・ホスト名・IP アドレス・国・運営元で弧を絞り込み（Ctrl＋F）、相手・国・アプリを通信量の多い順に並べます。国をクリックすると、その国との通信の一覧が出ます。</p></article>
-      <article class="point reveal"><h3>昼と夜</h3><p>実際の太陽の位置に合わせて夜側が暗くなり、大都市の明かりが灯ります。新しい相手が現れると、弧が伸びて波紋が広がります。</p></article>
+      <article class="point reveal"><h3>写実の地球</h3><p>NASA の衛星画像で描きます。実際の太陽の位置に合わせて夜側に街明かりが灯り、雲が流れ、海に太陽の光が照り返します。イラストの見た目も設定で選べます。新しい相手が現れると、弧が伸びて波紋が広がります。</p></article>
       <article class="point reveal"><h3>シネマモード</h3><p>C キーを押すと、通信量の多い相手をカメラが 8 秒ずつ巡ります。Space で画面を止め、画面を PNG に、接続の一覧を CSV に保存できます。</p></article>
     </div>
   </div>
@@ -139,8 +151,9 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p class="foot-top"><img src="../assets/icon.svg" alt="" width="22" height="22"> packet-orbit <span class="ver">v__VERSION__</span> ・ <a href="https://github.com/kotaooka/packet-orbit">GitHub</a> ・ MIT License</p>
-    <p class="credits">IP の位置データと運営元のデータ：<a href="https://db-ip.com">IP Geolocation by DB-IP</a>（CC BY 4.0）。地球儀の描画：three.js（MIT）。地図の輪郭：Natural Earth / world-atlas（パブリックドメイン・ISC）。d3-geo・topojson-client（ISC）。d3-sankey（BSD-3-Clause）。書体：Zen Kaku Gothic New・Outfit（SIL Open Font License 1.1）。</p>
+    <p class="foot-top"><img src="../assets/icon.svg" alt="" width="22" height="22"> packet-orbit <span class="ver">v__VERSION__</span> ・ <a href="https://github.com/kotaooka/packet-orbit">GitHub</a> ・ MIT License
+      <button type="button" class="share" id="copyLink" data-done="リンクをコピーしました" data-fail="リンクをコピーできませんでした"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>リンクをコピー</button><span class="share-status" id="copyStatus" role="status" aria-live="polite"></span></p>
+    <p class="credits">IP の位置データと運営元のデータ：<a href="https://db-ip.com">IP Geolocation by DB-IP</a>（CC BY 4.0）。地球儀の描画：three.js（MIT）。地図の輪郭：Natural Earth / world-atlas（パブリックドメイン・ISC）。衛星画像：NASA Earth Observatory（Blue Marble・Black Marble）、NASA EOSDIS GIBS（VIIRS）。d3-geo・topojson-client（ISC）。d3-sankey（BSD-3-Clause）。書体：Zen Kaku Gothic New・Outfit（SIL Open Font License 1.1）。</p>
   </div>
 </footer>
 </body>

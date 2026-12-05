@@ -37,6 +37,10 @@ public sealed class SettingsStore(string path)
         if (view is not null && AppSettings.Views.Contains(view)) s.View = view;
         var sort = Str(root["appSort"]);
         if (sort is not null && AppSettings.AppSorts.Contains(sort)) s.AppSort = sort;
+        var earth = Str(root["earth"]);
+        if (earth is not null && AppSettings.Earths.Contains(earth)) s.Earth = earth;
+        var clouds = Str(root["clouds"]);
+        if (clouds is not null && AppSettings.CloudModes.Contains(clouds)) s.Clouds = clouds;
         return s;
     }
 
@@ -56,6 +60,8 @@ public sealed class SettingsStore(string path)
             ["historyDays"] = settings.HistoryDays,
             ["view"] = settings.View,
             ["appSort"] = settings.AppSort,
+            ["earth"] = settings.Earth,
+            ["clouds"] = settings.Clouds,
         };
         var tmp = Path + ".tmp";
         File.WriteAllText(tmp, json.ToJsonString(Options));

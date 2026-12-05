@@ -21,7 +21,9 @@ A Windows app that draws where your PC is talking to, live, as glowing arcs on a
 - Search (Ctrl+F): filter arcs by app, host name, IP address, country, city, or network owner
 - Rankings: the top 10 peers, countries, or apps, by current traffic, total traffic since startup, or the total over a period (the last hour, today, 7 days, or 30 days, worked out from the recording)
 - Three views, switched with the 1, 2, and 3 keys: the globe, a world map (drag to move, scroll to zoom up to 8x), and a flow diagram (bands from app to country to peer, as wide as their traffic; switch between download and upload)
-- The night side is darkened and big cities light up (worked out from the sun's position, updated every minute). When a new peer appears, its arc grows and a ripple spreads, and the atmosphere glows brighter with your total traffic
+- The globe is drawn from NASA satellite imagery: Blue Marble on the day side and Black Marble city lights on the night side. The line between day and night follows the sun's real position (updated every minute), and sunlight glints on the oceans. In the dark theme the background is a starry sky with the Milky Way. The illustrated look of earlier versions can be chosen in settings ("Look of the globe")
+- Clouds float just above the globe. By default they come from a satellite image bundled with the app (March 20, 2025) and drift slowly. In settings you can switch to yesterday's real clouds (downloaded from NASA once a day) or turn them off. Clouds are shown only with the realistic look
+- When a new peer appears, its arc grows and a ripple spreads, and the atmosphere glows brighter with your total traffic
 - Cinema mode (C key): the camera tours your busiest peers, 8 seconds each. Touch the mouse or a key to stop
 - Pause (Space): freezes the screen. The app keeps counting while paused, and resuming jumps to the latest state
 - Export: save the current connections as CSV (opens in Excel) or the current screen as PNG
@@ -64,8 +66,9 @@ If you start it without administrator rights, it shows the Windows prompt at sta
 |---|---|---|---|
 | Download the location database (about 60 MB gzipped) | `download.db-ip.com` | To find the country and city of each peer's IP address | When you choose to download it on first run, when you press "Download / Update" in settings, and at startup 30 days after the last download |
 | Download the network owner database (about 5 MB gzipped) | `download.db-ip.com` | To find the organization (AS) that owns each peer's IP address | Right after the location database is downloaded |
+| Download yesterday's satellite image of the whole Earth (a 2048×1024 JPEG, about 0.5 MB) | `gibs.earthdata.nasa.gov` | To show yesterday's real clouds | Only when "Yesterday's real clouds" is chosen in settings: at startup and once a day (before 6:00 UTC, the image from two days ago, since yesterday's is not complete yet). If it fails, the last downloaded image or the bundled clouds are used and the reason is shown in settings. Nothing about your traffic is sent |
 
-- packet-orbit itself connects nowhere else. It never sends or looks up your peers' IP addresses, your traffic, or your recordings anywhere. Locations and network owners are looked up in the databases on your PC. There is no analytics or advertising
+- With the default settings, only the location databases are downloaded. packet-orbit itself connects nowhere else. It never sends or looks up your peers' IP addresses, your traffic, or your recordings anywhere. Locations and network owners are looked up in the databases on your PC. There is no analytics or advertising
 - It works without the location database too. In that case it draws no arcs and shows only the list and the traffic
 - WebView2, which displays the screens (the same engine as Microsoft Edge), may connect to Microsoft's servers on its own according to Microsoft's settings (for example, to check for updates). packet-orbit does not control that traffic. SmartScreen reputation checks for the screens are turned off
 - The "GitHub" and "DB-IP" links on the screen open in your default browser
@@ -76,10 +79,11 @@ It stores the following in `%LOCALAPPDATA%\packet-orbit\`.
 
 | File | Contents |
 |---|---|
-| `settings.json` | Home city, theme, view (globe, map, or flow diagram), how long to keep recordings, window position and size, when the location database was downloaded, and whether you declined it |
+| `settings.json` | Home city, theme, view (globe, map, or flow diagram), look of the globe and clouds, how long to keep recordings, window position and size, when the location database was downloaded, and whether you declined it |
 | `geo\dbip-city-lite-YYYY-MM.mmdb` | The location database (about 125 MB). The old version is deleted when a new one is downloaded |
 | `geo\dbip-asn-lite-YYYY-MM.mmdb` | The network owner database (about 10 MB). The old version is deleted when a new one is downloaded |
 | `history\history.db` | The traffic recording (SQLite). For every 10 seconds and every peer, it keeps the time, app, executable, IP address, host name, country, city, network owner, protocol, port, and bytes downloaded and uploaded. Records older than the period chosen in settings (don't record, 1 day, 7 days, or 30 days; 7 days by default) are deleted at startup and every hour. "Delete all recordings" in settings empties it |
+| `clouds\clouds-YYYY-MM-DD.jpg` | Yesterday's satellite image, only when "Yesterday's real clouds" is chosen (about 0.5 MB). Only one is kept |
 | `webview2\` | WebView2's working folder for displaying the screens |
 
 ## Limitations
@@ -114,6 +118,7 @@ Data and components it uses (the full license texts are in `wwwroot\licenses.txt
 
 - IP location and network owner data: [IP Geolocation by DB-IP](https://db-ip.com) (IP to City Lite and IP to ASN Lite, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Also shown at the bottom of the app's screen and in settings
 - [three.js](https://threejs.org/) (MIT)
+- Satellite imagery: Blue Marble and Black Marble from [NASA Earth Observatory](https://earthobservatory.nasa.gov/), and VIIRS true-color imagery (the bundled clouds and yesterday's clouds) from [NASA EOSDIS GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api). NASA imagery is free to use with credit to NASA
 - Map outlines: [Natural Earth](https://www.naturalearthdata.com/) (public domain), converted by [world-atlas](https://github.com/topojson/world-atlas) (ISC)
 - [d3-geo](https://github.com/d3/d3-geo), [topojson-client](https://github.com/topojson/topojson-client), d3-array 3, internmap (ISC)
 - [d3-sankey](https://github.com/d3/d3-sankey), d3-shape, d3-path, d3-array 2 (BSD-3-Clause), used to lay out the flow diagram. Also shown in the app's settings

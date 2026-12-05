@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using PacketOrbit.Core.App;
 using PacketOrbit.Core.Bridge;
+using PacketOrbit.Core.Clouds;
 using PacketOrbit.Core.Geo;
 using PacketOrbit.Core.History;
 using PacketOrbit.Core.Net;
@@ -41,6 +42,7 @@ public partial class MainWindow : Window
     private readonly GeoService _geoService;
     private readonly HostController _controller;
     private readonly HttpClient _http;
+    private readonly CloudService _clouds;
     private readonly CancellationTokenSource _cts = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private EtwCapture? _capture;
@@ -75,8 +77,11 @@ public partial class MainWindow : Window
         _geoService = new GeoService(new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System), _settings, Save, TimeProvider.System, () => _geo.IsReady, () => _mmdb?.Reload(), () => _mmdb?.Unload(),
             asn: new GeoDbUpdater(_http, AppPaths.Geo, TimeProvider.System, GeoDbKind.Asn), asnReload: () => _asnDb?.Reload(), asnRelease: () => _asnDb?.Unload(), asnReady: () => _asn.IsReady);
         _geoService.Changed += () => Dispatcher.BeginInvoke(() => _controller!.SendState());
+        _clouds = new CloudService(new CloudFetcher(_http, AppPaths.Clouds, TimeProvider.System), () => App.Demo ? "bundled" : _settings.Clouds, Post);
+        _clouds.Changed += () => Dispatcher.BeginInvoke(() => _controller!.SendState());
         var services = new HostServices
         {
+            CloudNote = () => _clouds.Note,
             CurrentFlows = () => _current,
             Describe = _processes.Describe,
             Reveal = RevealInExplorer,
@@ -87,16 +92,20 @@ public partial class MainWindow : Window
         };
         _controller = new HostController(_settings, _version, () => _geoService.Status, StartGeoDownload, OpenExternal, Post, Save, services);
         _controller.HistoryChanged += PurgeHistory;
+        _controller.CloudsChanged += RefreshClouds;
         _controller.ThemeChanged += _ => Dispatcher.BeginInvoke(ApplyTitleBar);
-        _controller.Ready += () => { if (_fatal is not null) Post(Messages.ToJson(new FatalMessage(_fatal))); };
+        _controller.Ready += () => { if (_fatal is not null) Post(Messages.ToJson(new FatalMessage(_fatal))); RefreshClouds(); };
 
         SourceInitialized += (_, _) => ApplyTitleBar();
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         Loaded += async (_, _) => await InitAsync();
         Closing += (_, _) => Shutdown();
         _timer.Tick += (_, _) => Tick();
-        _purgeTimer.Tick += (_, _) => PurgeHistory();
+        _purgeTimer.Tick += (_, _) => { PurgeHistory(); RefreshClouds(); };
     }
+
+    private void RefreshClouds() =>
+        _clouds.RefreshAsync().ContinueWith(t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
 
     private static HistoryStore OpenHistory()
     {

@@ -55,8 +55,8 @@ node scripts/build-site.mjs
 
 WebView2 の `postMessage` で JSON を送り合う。型は `src/PacketOrbit.Core/Bridge/Messages.cs`。
 
-- アプリ → 画面：`snapshot`（1 秒ごとの通信の一覧と合計）、`state`（版番号・テーマ・表示・アプリの並べ方・出発点・位置データと記録の状態・都市の一覧）、`timeline`・`historyAt`・`series`（記録の再生）、`totals`（期間の相手ごとの合計）、`procInfo`（実行ファイルと署名）、`saved`・`notice`（保存の結果と知らせ）、`fatal`
-- 画面 → アプリ：`ready`、`setOrigin {id}`、`setTheme {theme}`、`setView {view}`、`setAppSort {sort: rate|name|count}`、`setHistory {days}`、`geo {action: download|decline}`、`openUrl {url}`、`procInfo {id}`、`reveal {id}`、`exportNow {format}`、`history {action: timeline|at|series|totals|export|import|close|clear, ...}`
+- アプリ → 画面：`snapshot`（1 秒ごとの通信の一覧と合計）、`state`（版番号・テーマ・表示・アプリの並べ方・地球の見た目と雲・雲の取得の説明 `cloudNote`・出発点・位置データと記録の状態・都市の一覧）、`clouds {src, date}`（昨日の雲の画像の data URL。`src` が null なら同梱の雲）、`timeline`・`historyAt`・`series`（記録の再生）、`totals`（期間の相手ごとの合計）、`procInfo`（実行ファイルと署名）、`saved`・`notice`（保存の結果と知らせ）、`fatal`
+- 画面 → アプリ：`ready`、`setOrigin {id}`、`setTheme {theme}`、`setView {view}`、`setAppSort {sort: rate|name|count}`、`setEarth {earth: real|art}`、`setClouds {clouds: bundled|live|off}`、`setHistory {days}`、`geo {action: download|decline}`、`openUrl {url}`、`procInfo {id}`、`reveal {id}`、`exportNow {format}`、`history {action: timeline|at|series|totals|export|import|close|clear, ...}`
 - `openUrl` は `HostController.IsAllowedUrl` が許す https の URL（このリポジトリと db-ip.com）だけを既定のブラウザで開く
 
 画面は仮想ホスト `https://app.packet-orbit.localhost/` で読み込み、それ以外へのページの移動は止める。
@@ -91,3 +91,13 @@ node scripts/shoot-site.mjs shots
 ```
 
 `shoot-site.mjs video` は紹介サイトに載せる画面の録画（`site/assets/demo.webm`）を作り直す。`shoot-site.mjs scroll` はサイト全体をスクロールした録画を `design/shots/site/` に作る（Git には入れない）。
+
+## 地球の画像
+
+- `web/assets/earth/` の 3 枚は NASA の画像で、ビルドで `wwwroot/assets/earth/` と紹介サイトの `assets/earth/` に写す
+  - `day.jpg`：GIBS の `BlueMarble_ShadedRelief_Bathymetry`（4096×2048）
+  - `night.jpg`：GIBS の `VIIRS_Black_Marble`（4096×2048）
+  - `small/`：紹介サイト用の軽い版。`day.jpg`・`night.jpg` は 2048×1024、`clouds.jpg` は 1024×512（同じレイヤーと日付）
+  - `clouds.jpg`：GIBS の VIIRS の true color（2025-03-20、2048×1024）。雲は `web/src/clouds.js` で、白く色が薄く、昼の画像より明るい所だけを取り出す
+- 取り直すときは GIBS の WMS（`https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi`）から `BBOX=-90,-180,90,180`・`CRS=EPSG:4326` で取る
+- 紹介サイトの共有カード（`site/assets/og.jpg`・`og-ja.jpg`、1200×630）は `node scripts/og-image.mjs` で作り直す

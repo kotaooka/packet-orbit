@@ -16,7 +16,7 @@ const mqMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const state = {
   theme: 'system', flows: [], origin: null, filter: null, query: '', selected: null, cities: [], geo: null, needsOrigin: false, version,
-  side: 'legend', appSort: 'rate', rankBy: 'peer', rankMode: 'now', rankPeriod: '1h', period: { key: null, rows: null, from: 0, to: 0 }, country: null, countries: [], paused: false, pending: null,
+  side: 'legend', appSort: 'rate', earth: null, clouds: null, cloudSrc: null, rankBy: 'peer', rankMode: 'now', rankPeriod: '1h', period: { key: null, rows: null, from: 0, to: 0 }, country: null, countries: [], paused: false, pending: null,
   series: new SeriesBuffer(60), proc: new Map(), now: Date.now(),
 };
 const { source, host } = connect(version);
@@ -30,7 +30,7 @@ function num(b) {
   return `<b class="num">${n}</b><span class="unit">${u}</span>`;
 }
 
-const globe = new Globe($('stage'), { theme: resolvedTheme(), reducedMotion: mqMotion.matches, daylight: true, effects: true });
+const globe = new Globe($('stage'), { theme: resolvedTheme(), reducedMotion: mqMotion.matches, daylight: true, effects: true, earth: 'real', clouds: 'bundled' });
 const views = {
   globe,
   map: new MapView($('mapStage'), { theme: resolvedTheme(), reducedMotion: mqMotion.matches }),
@@ -126,6 +126,27 @@ function setFilter(app) {
   applyFilter();
   renderLegend();
 }
+
+function setEarth(v, send = true) {
+  state.earth = v;
+  const r = document.querySelector(`input[name=earth][value="${v}"]`);
+  if (r) r.checked = true;
+  document.querySelectorAll('input[name=clouds]').forEach(c => { c.disabled = v !== 'real'; });
+  globe.setEarth(v);
+  if (send) source.send({ type: 'setEarth', earth: v });
+}
+
+function setClouds(v, send = true) {
+  state.clouds = v;
+  const r = document.querySelector(`input[name=clouds][value="${v}"]`);
+  if (r) r.checked = true;
+  globe.setClouds(v, state.cloudSrc);
+  if (send) source.send({ type: 'setClouds', clouds: v });
+}
+
+globe.on('earth', v => setEarth(v, false));
+document.querySelectorAll('input[name=earth]').forEach(r => r.addEventListener('change', () => setEarth(r.value)));
+document.querySelectorAll('input[name=clouds]').forEach(r => r.addEventListener('change', () => setClouds(r.value)));
 
 function setAppSort(sort, send = true) {
   state.appSort = sort;
@@ -949,6 +970,10 @@ source.onMessage(msg => {
     state.cities = msg.cities || state.cities;
     if (msg.view && msg.view !== state.view) setView(msg.view, false);
     if (msg.appSort && msg.appSort !== state.appSort) setAppSort(msg.appSort, false);
+    if (msg.earth && msg.earth !== state.earth) setEarth(msg.earth, false);
+    if (msg.clouds && msg.clouds !== state.clouds) setClouds(msg.clouds, false);
+    $('cloudNote').hidden = !msg.cloudNote;
+    $('cloudNote').textContent = msg.cloudNote || '';
     state.geo = msg.geo;
     state.needsOrigin = msg.needsOrigin;
     renderGeo();
@@ -956,6 +981,9 @@ source.onMessage(msg => {
     if (msg.needsOrigin) openOrigin();
     else maybeAskGeo();
     renderLegend();
+  } else if (msg.type === 'clouds') {
+    state.cloudSrc = msg.src || null;
+    globe.setClouds(state.clouds || 'bundled', state.cloudSrc);
   } else if (msg.type === 'snapshot') {
     state.series.push(Date.parse(msg.at ?? '') || Date.now(), msg.flows);
     state.lastLive = msg;

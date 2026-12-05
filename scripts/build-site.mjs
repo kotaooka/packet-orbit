@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, copyFile, rm, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildBundle, buildFonts, readVersion } from './build-web.mjs';
+import { buildBundle, buildFonts, copyEarth, readVersion } from './build-web.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -13,6 +13,7 @@ export async function buildSite(outDir = join(root, 'dist/site')) {
   await copyFile(join(root, 'node_modules/world-atlas/land-110m.json'), join(outDir, 'land.json'));
   await buildFonts(outDir, [['zen-kaku-gothic-new', [400, 700]], ['outfit', [500, 600]]]);
   await copyFile(join(root, 'site/site.css'), join(outDir, 'site.css'));
+  await copyEarth(outDir, true);
   for (const f of await readdir(join(root, 'site/assets'))) await copyFile(join(root, 'site/assets', f), join(outDir, 'assets', f));
   for (const page of ['index.html', 'ja/index.html']) {
     const html = (await readFile(join(root, 'site', page), 'utf8')).replaceAll('__VERSION__', version);

@@ -6,10 +6,22 @@
 <title>packet-orbit — where your PC is talking to, as light on a globe</title>
 <meta name="description" content="packet-orbit is a Windows app that draws where your PC is talking to, live, as glowing arcs on a 3D globe, one color per app. Nothing about your traffic leaves your PC.">
 <meta name="color-scheme" content="light dark">
-<meta property="og:title" content="packet-orbit">
-<meta property="og:description" content="Where your PC is talking to, drawn as light on a globe.">
-<meta property="og:image" content="https://kotaooka.github.io/packet-orbit/assets/app.jpg">
+<meta property="og:site_name" content="packet-orbit">
+<meta property="og:title" content="packet-orbit — see where your PC is talking to">
+<meta property="og:description" content="A free Windows app that draws your PC's connections live as arcs of light on a 3D globe, one color per app. Nothing about your traffic leaves your PC.">
+<meta property="og:url" content="https://kotaooka.github.io/packet-orbit/">
+<meta property="og:image" content="https://kotaooka.github.io/packet-orbit/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A realistic 3D globe with colored arcs of light from Tokyo to servers around the world">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="packet-orbit — see where your PC is talking to">
+<meta name="twitter:description" content="A free Windows app that draws your PC's connections live as arcs of light on a 3D globe.">
+<meta name="twitter:image" content="https://kotaooka.github.io/packet-orbit/assets/og.jpg">
+<meta name="twitter:image:alt" content="A realistic 3D globe with colored arcs of light from Tokyo to servers around the world">
 <link rel="alternate" hreflang="en" href="https://kotaooka.github.io/packet-orbit/">
 <link rel="alternate" hreflang="ja" href="https://kotaooka.github.io/packet-orbit/ja/">
 <link rel="canonical" href="https://kotaooka.github.io/packet-orbit/">
@@ -78,7 +90,7 @@
     <h2 id="privTitle" class="reveal">Nothing about your traffic leaves your PC.</h2>
     <div class="grid3">
       <article class="point reveal"><h3>Looked up on your PC</h3><p>Countries and cities come from a location database stored on your PC. packet-orbit never asks any online service about the addresses you talk to.</p></article>
-      <article class="point reveal"><h3>One outside connection</h3><p>The only connection packet-orbit makes itself is to download the location database (about 60 MB) and the network owner database (about 5 MB) from download.db-ip.com. It asks you first.</p></article>
+      <article class="point reveal"><h3>One outside connection by default</h3><p>With the default settings, the only connection packet-orbit makes itself is to download the location database (about 60 MB) and the network owner database (about 5 MB) from download.db-ip.com. It asks you first. If you choose yesterday's real clouds in settings, it also downloads one satellite image a day from NASA (gibs.earthdata.nasa.gov).</p></article>
       <article class="point reveal"><h3>Recordings stay on your PC</h3><p>Its traffic recording is kept only on your PC (7 days by default, or turn it off) and old records are deleted automatically. It sends no analytics. All of the source code is public.</p></article>
     </div>
   </div>
@@ -103,7 +115,7 @@
       <article class="point reveal"><h3>Replay the past</h3><p>Traffic is recorded on your PC in 10-second steps (7 days by default). Pick a time on the timeline to replay it, and export it as JSON or CSV.</p></article>
       <article class="point reveal"><h3>Every detail of a connection</h3><p>The host name up top, then the country and city, a 60-second graph, total traffic, who runs the network, and the app's file location and signature.</p></article>
       <article class="point reveal"><h3>Search and rankings</h3><p>Filter arcs by app, host, IP, country, or network owner (Ctrl+F), rank the busiest peers, countries, and apps, or click a country to list its traffic.</p></article>
-      <article class="point reveal"><h3>Day and night</h3><p>The night side darkens and city lights come on, following the real sun. New peers grow their arc and send out a ripple.</p></article>
+      <article class="point reveal"><h3>A realistic Earth</h3><p>Drawn from NASA satellite imagery. The night side shows real city lights following the actual sun, clouds drift above, and sunlight glints on the oceans. The illustrated look is still there in settings. New peers grow their arc and send out a ripple.</p></article>
       <article class="point reveal"><h3>Cinema mode</h3><p>Press C and the camera tours your busiest peers, 8 seconds each. Pause the screen with Space, and save it as PNG or the connections as CSV.</p></article>
     </div>
   </div>
@@ -139,8 +151,9 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p class="foot-top"><img src="./assets/icon.svg" alt="" width="22" height="22"> packet-orbit <span class="ver">v__VERSION__</span> · <a href="https://github.com/kotaooka/packet-orbit">GitHub</a> · MIT License</p>
-    <p class="credits">IP location and network owner data: <a href="https://db-ip.com">IP Geolocation by DB-IP</a> (CC BY 4.0). Globe rendering: three.js (MIT). Map outlines: Natural Earth / world-atlas (public domain, ISC). d3-geo, topojson-client (ISC). d3-sankey (BSD-3-Clause). Fonts: Zen Kaku Gothic New, Outfit (SIL Open Font License 1.1).</p>
+    <p class="foot-top"><img src="./assets/icon.svg" alt="" width="22" height="22"> packet-orbit <span class="ver">v__VERSION__</span> · <a href="https://github.com/kotaooka/packet-orbit">GitHub</a> · MIT License
+      <button type="button" class="share" id="copyLink" data-done="Link copied" data-fail="Couldn't copy the link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>Copy link</button><span class="share-status" id="copyStatus" role="status" aria-live="polite"></span></p>
+    <p class="credits">IP location and network owner data: <a href="https://db-ip.com">IP Geolocation by DB-IP</a> (CC BY 4.0). Globe rendering: three.js (MIT). Map outlines: Natural Earth / world-atlas (public domain, ISC). Satellite imagery: NASA Earth Observatory (Blue Marble, Black Marble) and NASA EOSDIS GIBS (VIIRS). d3-geo, topojson-client (ISC). d3-sankey (BSD-3-Clause). Fonts: Zen Kaku Gothic New, Outfit (SIL Open Font License 1.1).</p>
   </div>
 </footer>
 </body>
