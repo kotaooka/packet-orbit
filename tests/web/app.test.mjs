@@ -776,7 +776,9 @@ test('写実の地球は、太陽の当たる側が夜の側より明るく、�
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(() => window.__po.globe.earthMode), 'real');
   const [day, night] = await shade(page, [[15, 30], [-20, 110]]);
-  assert.ok(day > 40, `昼側：${day}`);
+  assert.ok(day > 170, `昼側（サハラの東）：${day}`);
+  const sea = (await shade(page, [[-5, 45]]))[0];
+  assert.ok(sea > 55, `昼側の海：${sea}`);
   assert.ok(day > night * 3, `昼側 ${day}・夜側 ${night}`);
   assert.deepEqual(requests.filter(u => !u.startsWith(base)), []);
   assert.deepEqual(errors, []);

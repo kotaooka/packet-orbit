@@ -35,11 +35,12 @@ void main(){
   vec3 day = texture2D(dayMap, vUv).rgb;
   vec3 night = texture2D(nightMap, vUv).rgb;
   float ocean = 1.0 - texture2D(maskMap, vUv).r;
-  vec3 col = day * (ambient + 1.15 * max(d, 0.0));
+  float lit = pow(max(d, 0.0), 0.75);
+  vec3 col = day * mix(1.0, 1.9, ocean) * (ambient + 1.75 * lit) + vec3(0.012, 0.03, 0.075) * lit;
   col += pow(night, vec3(1.3)) * 1.8 * (1.0 - smoothstep(-0.15, 0.1, d));
   vec3 h = normalize(l + v);
   float nh = max(dot(n, h), 0.0);
-  col += vec3(1.0, 0.95, 0.85) * ocean * smoothstep(0.0, 0.2, d) * (pow(nh, 400.0) * 0.45 + pow(nh, 60.0) * 0.025);
+  col += vec3(1.0, 0.95, 0.85) * ocean * smoothstep(0.0, 0.2, d) * pow(nh, 900.0) * 0.22;
   col += atmo * pow(1.0 - max(dot(n, v), 0.0), 3.0) * rimK * (0.15 + 0.85 * smoothstep(-0.2, 0.4, d));
   vec4 o = texture2D(overlay, vUv);
   col = mix(col, o.rgb, o.a);
