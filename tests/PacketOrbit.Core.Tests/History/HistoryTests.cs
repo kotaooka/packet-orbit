@@ -32,6 +32,17 @@ public sealed class HistoryTests : IDisposable
     }
 
     [Fact]
+    public void 使うSQLiteはCVE_2025_6965を直した版()
+    {
+        using var conn = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "select sqlite_version()";
+        var v = Version.Parse((string)cmd.ExecuteScalar()!);
+        Assert.True(v >= new Version(3, 50, 2), v.ToString());
+    }
+
+    [Fact]
     public void 毎秒の量を10秒ごとに相手ごとに足して保存する()
     {
         using var store = new HistoryStore(DbPath);
