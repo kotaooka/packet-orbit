@@ -12,6 +12,7 @@ public sealed class AppSettings
     public static readonly string[] Themes = ["system", "light", "dark"];
     public static readonly int[] HistoryChoices = [0, 1, 7, 30];
     public static readonly string[] Views = ["globe", "map", "flow"];
+    public static readonly string[] AppSorts = ["rate", "name", "count"];
 
     public int SchemaVersion { get; set; } = CurrentSchema;
     public string? OriginId { get; set; }
@@ -21,4 +22,5 @@ public sealed class AppSettings
     public bool GeoDeclined { get; set; }
     public int HistoryDays { get; set; } = 7;
     public string View { get; set; } = "globe";
+    public string AppSort { get; set; } = "rate";
 }

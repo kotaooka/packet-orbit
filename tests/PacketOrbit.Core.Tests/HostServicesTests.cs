@@ -76,6 +76,18 @@ public sealed class HostServicesTests : IDisposable
     }
 
     [Fact]
+    public async Task アプリ一覧の並べ方を決まった値のときだけ保存して状態に載る()
+    {
+        using var f = new Fixture(_dir, []);
+        Assert.Equal("rate", f.Settings.AppSort);
+        await f.Send("""{"type":"setAppSort","sort":"name"}""");
+        await f.Send("""{"type":"setAppSort","sort":"color"}""");
+        Assert.Equal("name", f.Settings.AppSort);
+        Assert.Equal(1, f.Saves);
+        Assert.Equal("name", f.Last("state").GetProperty("appSort").GetString());
+    }
+
+    [Fact]
     public async Task 記録の期間を決まった値のときだけ変える()
     {
         using var f = new Fixture(_dir, []);

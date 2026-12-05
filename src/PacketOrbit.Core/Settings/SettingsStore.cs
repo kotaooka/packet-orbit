@@ -35,6 +35,8 @@ public sealed class SettingsStore(string path)
         if (root["historyDays"] is JsonValue hv && hv.TryGetValue<int>(out var days) && AppSettings.HistoryChoices.Contains(days)) s.HistoryDays = days;
         var view = Str(root["view"]);
         if (view is not null && AppSettings.Views.Contains(view)) s.View = view;
+        var sort = Str(root["appSort"]);
+        if (sort is not null && AppSettings.AppSorts.Contains(sort)) s.AppSort = sort;
         return s;
     }
 
@@ -53,6 +55,7 @@ public sealed class SettingsStore(string path)
             ["geoDeclined"] = settings.GeoDeclined,
             ["historyDays"] = settings.HistoryDays,
             ["view"] = settings.View,
+            ["appSort"] = settings.AppSort,
         };
         var tmp = Path + ".tmp";
         File.WriteAllText(tmp, json.ToJsonString(Options));

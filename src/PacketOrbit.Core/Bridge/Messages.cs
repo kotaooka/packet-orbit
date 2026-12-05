@@ -28,7 +28,7 @@ public sealed record GeoStatusDto(string Status, string? Updated, double? Progre
 public sealed record HistoryStateDto(int Days, string Source, string? FileName, long SizeBytes, long? First, long? Last);
 
 public sealed record StateMessage(string Version, string Theme, string? OriginId, bool NeedsOrigin, GeoStatusDto Geo, IReadOnlyList<CityDto> Cities,
-    string View = "globe", HistoryStateDto? History = null)
+    string View = "globe", HistoryStateDto? History = null, string AppSort = "rate")
 {
     public string Type => "state";
 }

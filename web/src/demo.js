@@ -110,7 +110,7 @@ export class DemoSource {
   }
 
   emitState() {
-    this.emit({ type: 'state', version: this.version, theme: this.theme, originId: this.originId, needsOrigin: !this.originId, geo: this.geo, cities: DEMO_CITIES, view: this.view ?? 'globe', history: this.historyState() });
+    this.emit({ type: 'state', version: this.version, theme: this.theme, originId: this.originId, needsOrigin: !this.originId, geo: this.geo, cities: DEMO_CITIES, view: this.view ?? 'globe', appSort: this.appSort ?? 'rate', history: this.historyState() });
   }
 
   emitSnapshot() {
@@ -144,6 +144,7 @@ export class DemoSource {
     }
     if (msg.type === 'reveal') this.revealed.push(msg.id);
     if (msg.type === 'setView') { this.view = msg.view; this.emitState(); }
+    if (msg.type === 'setAppSort') { this.appSort = msg.sort; this.emitState(); }
     if (msg.type === 'setHistory') { this.historyDays = msg.days; this.emitState(); }
     if (msg.type === 'history') this.onHistory(msg);
     if (msg.type === 'exportNow' && (msg.format === 'csv' || msg.format === 'png')) {

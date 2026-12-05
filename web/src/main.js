@@ -16,7 +16,7 @@ const mqMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const state = {
   theme: 'system', flows: [], origin: null, filter: null, query: '', selected: null, cities: [], geo: null, needsOrigin: false, version,
-  side: 'legend', rankBy: 'peer', rankMode: 'now', country: null, countries: [], paused: false, pending: null,
+  side: 'legend', appSort: 'rate', rankBy: 'peer', rankMode: 'now', country: null, countries: [], paused: false, pending: null,
   series: new SeriesBuffer(60), proc: new Map(), now: Date.now(),
 };
 const { source, host } = connect(version);
@@ -79,8 +79,8 @@ function peerRow(f, theme, sub) {
 }
 
 function renderLegend() {
-  const groups = groupByApp(state.flows);
-  const max = groups[0]?.rate || 1;
+  const groups = groupByApp(state.flows, state.appSort);
+  const max = Math.max(1, ...groups.map(g => g.rate));
   const theme = resolvedTheme();
   $('appList').innerHTML = groups.map(g => `
     <li><button type="button" class="app${state.filter === g.app ? ' on' : ''}${state.filter && state.filter !== g.app ? ' off' : ''}" data-app="${h(g.app)}" aria-pressed="${state.filter === g.app}" style="--c:${colorFor(g.app, theme)}">
@@ -126,6 +126,15 @@ function setFilter(app) {
   applyFilter();
   renderLegend();
 }
+
+function setAppSort(sort, send = true) {
+  state.appSort = sort;
+  const r = document.querySelector(`input[name=appSort][value="${sort}"]`);
+  if (r) r.checked = true;
+  if (send) source.send({ type: 'setAppSort', sort });
+  renderLegend();
+}
+document.querySelectorAll('input[name=appSort]').forEach(r => r.addEventListener('change', () => setAppSort(r.value)));
 
 $('appList').addEventListener('click', e => {
   const b = e.target.closest('button[data-app]');
@@ -528,7 +537,7 @@ function drawTimeline() {
     ctx.beginPath(); ctx.arc(cx, 4, 4, 0, Math.PI * 2); ctx.fill();
   }
   $('tlStart').textContent = tl.bins.length ? fmtStamp(tl.from, false) : '';
-  $('tlEnd').textContent = tl.bins.length ? (tl.source === 'local' && !replay.on ? 'いま' : fmtStamp(tl.to, false)) : '';
+  $('tlEnd').textContent = tl.bins.length ? fmtStamp(Math.min(tl.to, Date.now()), false) : '';
   const track = $('tlTrack');
   track.setAttribute('aria-valuenow', String(Math.round(((replay.on ? replay.t : tl.to) - tl.from) / span * 100)));
   track.setAttribute('aria-valuetext', replay.on ? fmtStamp(replay.t) : 'いま');
@@ -910,6 +919,7 @@ source.onMessage(msg => {
     if (msg.theme && msg.theme !== state.theme) { state.theme = msg.theme; applyTheme(); }
     state.cities = msg.cities || state.cities;
     if (msg.view && msg.view !== state.view) setView(msg.view, false);
+    if (msg.appSort && msg.appSort !== state.appSort) setAppSort(msg.appSort, false);
     state.geo = msg.geo;
     state.needsOrigin = msg.needsOrigin;
     renderGeo();

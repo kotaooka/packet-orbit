@@ -15,7 +15,7 @@ A Windows app that draws where your PC is talking to, live, as glowing arcs on a
 - Draws an arc of light from your home city (chosen on first run) to each peer's location, updated every second
 - Each app has its own color (Chrome is violet, Steam is gold, Discord is pink, and so on)
 - The more data a peer sends, the thicker and brighter its arc and the faster the particles flow along it. Arcs of peers that go quiet fade out over 10 seconds
-- Click an app in the list on the right to show only that app's arcs, with its peers (busiest first) and its traffic per country below. Click it again to show everything
+- Click an app in the list on the right to show only that app's arcs, with its peers (busiest first) and its traffic per country below. Click it again to show everything. The list can be sorted by traffic, name, or number of connections, and the choice is kept for next time
 - Click an arc to see its details. The heading is the peer's host name (like github.com, or the IP address if there is none), followed by the country and city, the current download and upload rates, a graph of the last 60 seconds, the total traffic and how long it has been connected since startup, who runs the peer's network (for example AS15169 Google LLC), and the app's file location and digital signature publisher. "Open location" opens File Explorer, and buttons copy the IP address or host name. Press Esc to close
 - Click land on the globe or map to light up that country's outline and list your traffic with it
 - Search (Ctrl+F): filter arcs by app, host name, IP address, country, city, or network owner
@@ -25,7 +25,7 @@ A Windows app that draws where your PC is talking to, live, as glowing arcs on a
 - Cinema mode (C key): the camera tours your busiest peers, 8 seconds each. Touch the mouse or a key to stop
 - Pause (Space): freezes the screen. The app keeps counting while paused, and resuming jumps to the latest state
 - Export: save the current connections as CSV (opens in Excel) or the current screen as PNG
-- Record and replay: traffic is recorded on your PC in 10-second steps (7 days by default). Pick a past time on the timeline at the bottom to replay it in any view (1x, 10x, 60x, or 600x). Recordings can be exported as JSON or CSV, and an exported JSON file can be opened and replayed (it is not mixed into your own recording)
+- Record and replay: traffic is recorded on your PC in 10-second steps (7 days by default). Pick a past time on the timeline at the bottom to replay it in any view (1x, 10x, 60x, or 600x). Recordings can be exported as JSON or CSV, and an exported JSON file can be opened and replayed (it is not mixed into your own recording). While recording, "Recording" is shown at the bottom right
 - Peers on your home or office network are shown as a ring of light around your city
 - Light and dark themes (follow Windows, or pick one). If Windows' "Animation effects" is off, ripples and other motion are toned down
 - Drag or use the arrow keys to spin the globe, and scroll to zoom

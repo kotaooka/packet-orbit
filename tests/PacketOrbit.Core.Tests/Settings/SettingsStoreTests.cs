@@ -92,9 +92,9 @@ public sealed class SettingsStoreTests : IDisposable
     public void 記録の期間と表示を保存して読み込める()
     {
         var store = new SettingsStore(PathOf);
-        store.Save(new AppSettings { HistoryDays = 30, View = "flow" });
+        store.Save(new AppSettings { HistoryDays = 30, View = "flow", AppSort = "count" });
         var s = store.Load();
-        Assert.Equal((30, "flow"), (s.HistoryDays, s.View));
+        Assert.Equal((30, "flow", "count"), (s.HistoryDays, s.View, s.AppSort));
         Assert.Equal(2, s.SchemaVersion);
     }
 
@@ -103,16 +103,16 @@ public sealed class SettingsStoreTests : IDisposable
     {
         File.WriteAllText(PathOf, """{"schemaVersion":1,"originId":"tokyo","theme":"dark"}""");
         var s = new SettingsStore(PathOf).Load();
-        Assert.Equal((7, "globe", "tokyo"), (s.HistoryDays, s.View, s.OriginId));
+        Assert.Equal((7, "globe", "tokyo", "rate"), (s.HistoryDays, s.View, s.OriginId, s.AppSort));
     }
 
     [Theory]
-    [InlineData("""{"historyDays":3,"view":"radar"}""")]
-    [InlineData("""{"historyDays":"7","view":5}""")]
+    [InlineData("""{"historyDays":3,"view":"radar","appSort":"color"}""")]
+    [InlineData("""{"historyDays":"7","view":5,"appSort":1}""")]
     public void 決まった値以外の記録の期間と表示は既定値にする(string json)
     {
         File.WriteAllText(PathOf, json);
         var s = new SettingsStore(PathOf).Load();
-        Assert.Equal((7, "globe"), (s.HistoryDays, s.View));
+        Assert.Equal((7, "globe", "rate"), (s.HistoryDays, s.View, s.AppSort));
     }
 }

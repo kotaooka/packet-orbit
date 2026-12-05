@@ -160,6 +160,52 @@ test('記録が空で始まっても、記録ができるとタイムライン�
   await page.close();
 });
 
+test('アプリ一覧はアプリの数が変わっても高さが変わらず、名前・件数・通信量で並べ替えられる', async () => {
+  const { page, errors } = await open('static');
+  const legend = page.locator('#legend');
+  await legend.waitFor();
+  const h0 = (await legend.boundingBox()).height;
+  const names = () => page.locator('#appList .app').evaluateAll(bs => bs.map(b => b.dataset.app));
+  const all = await names();
+  assert.ok(all.length >= 4);
+  await page.evaluate(() => { const s = window.__po.source; window.__all = s.flows; const keep = new Set([...new Set(s.flows.map(f => f.app))].slice(0, 2)); s.flows = s.flows.filter(f => keep.has(f.app)); s.emitSnapshot(); });
+  await page.waitForFunction(() => document.querySelectorAll('#appList .app').length === 2);
+  assert.equal((await legend.boundingBox()).height, h0);
+  await page.evaluate(() => { const s = window.__po.source; s.flows = window.__all; s.emitSnapshot(); });
+  await page.locator('#legend input[name=appSort][value=name]').check({ force: true });
+  const byName = await page.locator('#appList .app .nm').evaluateAll(ns => ns.map(n => n.firstChild.textContent));
+  assert.deepEqual(byName, [...byName].sort((a, b) => a.localeCompare(b, 'ja')));
+  assert.equal(await page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'setAppSort').at(-1)?.sort), 'name');
+  await page.locator('#legend input[name=appSort][value=count]').check({ force: true });
+  const counts = await page.locator('#appList .app small').evaluateAll(ns => ns.map(n => parseInt(n.textContent)));
+  assert.deepEqual(counts, [...counts].sort((a, b) => b - a));
+  assert.equal((await legend.boundingBox()).height, h0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('アイコンだけのボタンはすべて説明が出て、役割の違うボタンは形も違い、タイムラインに「いま」が 2 つ並ばない', async () => {
+  const { page } = await open('static');
+  await page.locator('#timeline').waitFor();
+  await page.waitForFunction(() => window.__po.tl.bins.length > 0);
+  const icons = await page.locator('button.pill.icon, .views label').evaluateAll(bs => bs.map(b => ({ id: b.id || b.title, title: b.title, svg: b.querySelector('svg')?.innerHTML })));
+  for (const b of icons) assert.ok(b.title, b.id);
+  const svgs = icons.filter(b => b.id !== 'tlPlay' && b.id !== 'pauseBtn').map(b => b.svg);
+  assert.equal(new Set(svgs).size, svgs.length);
+  assert.equal(await page.locator('#tlTime').innerText(), 'いま');
+  assert.notEqual(await page.locator('#tlEnd').innerText(), 'いま');
+  await page.close();
+});
+
+test('記録中の印は画面の右下の行に出て、地球儀の上に重ならない', async () => {
+  const { page } = await open('static');
+  await page.locator('#recTag').waitFor();
+  assert.equal(await page.locator('.foot #recTag').count(), 1);
+  const r = await page.locator('#recTag').boundingBox();
+  assert.ok(r.x > 640 && r.y > 700, JSON.stringify(r));
+  await page.close();
+});
+
 test('記録が短いあいだも、タイムラインの区切りは記録の間隔（10 秒）の倍数にする', async () => {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1000 } });
   await page.clock.install();

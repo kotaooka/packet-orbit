@@ -15,7 +15,7 @@ export function escapeHtml(s) {
   return String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export function groupByApp(flows) {
+export function groupByApp(flows, sort = 'rate') {
   const map = new Map();
   for (const f of flows) {
     const g = map.get(f.app) ?? { app: f.app, name: f.appName, rate: 0, count: 0 };
@@ -23,7 +23,9 @@ export function groupByApp(flows) {
     g.count++;
     map.set(f.app, g);
   }
-  return [...map.values()].sort((a, b) => b.rate - a.rate || a.name.localeCompare(b.name, 'ja'));
+  const byName = (a, b) => a.name.localeCompare(b.name, 'ja') || a.app.localeCompare(b.app);
+  const order = sort === 'name' ? byName : sort === 'count' ? (a, b) => b.count - a.count || byName(a, b) : (a, b) => b.rate - a.rate || byName(a, b);
+  return [...map.values()].sort(order);
 }
 
 export function normalizeSearch(s) {

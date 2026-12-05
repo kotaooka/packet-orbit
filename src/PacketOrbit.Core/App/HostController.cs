@@ -83,6 +83,14 @@ public sealed class HostController(
                     SendState();
                 }
                 break;
+            case "setAppSort":
+                if (Str(msg, "sort") is { } sort && AppSettings.AppSorts.Contains(sort) && sort != settings.AppSort)
+                {
+                    settings.AppSort = sort;
+                    save(settings);
+                    SendState();
+                }
+                break;
             case "setHistory":
                 if (Int(msg, "days") is { } days && AppSettings.HistoryChoices.Contains(days))
                 {
@@ -124,7 +132,7 @@ public sealed class HostController(
     }
 
     public void SendState() =>
-        send(Messages.ToJson(new StateMessage(version, settings.Theme, settings.OriginId, Origin is null, geo(), CityList, settings.View, HistoryState())));
+        send(Messages.ToJson(new StateMessage(version, settings.Theme, settings.OriginId, Origin is null, geo(), CityList, settings.View, HistoryState(), settings.AppSort)));
 
     private HistoryStateDto HistoryState()
     {
