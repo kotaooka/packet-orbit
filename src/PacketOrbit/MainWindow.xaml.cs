@@ -250,8 +250,8 @@ public partial class MainWindow : Window
 
     private static void OpenExternal(string url)
     {
-        if (!HostController.IsAllowedUrl(url)) return;
-        try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"\"{url}\"") { UseShellExecute = false }); }
+        if (HostController.AllowedUrl(url) is not { } safe) return;
+        try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"\"{safe}\"") { UseShellExecute = false }); }
         catch (System.ComponentModel.Win32Exception) { }
     }
 

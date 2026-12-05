@@ -129,7 +129,7 @@ public sealed class HostController(
                 }
                 break;
             case "openUrl":
-                if (Str(msg, "url") is { } url && IsAllowedUrl(url)) openUrl(url);
+                if (AllowedUrl(Str(msg, "url")) is { } url) openUrl(url);
                 break;
             case "procInfo":
                 var pid = Str(msg, "id");
@@ -305,15 +305,18 @@ public sealed class HostController(
         old?.Dispose();
     }
 
-    public static bool IsAllowedUrl(string url)
+    public static bool IsAllowedUrl(string? url) => AllowedUrl(url) is not null;
+
+    public static string? AllowedUrl(string? url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps || !u.IsDefaultPort) return false;
+        if (url is null || url.Any(c => c == '"' || char.IsWhiteSpace(c) || char.IsControl(c))) return null;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps || !u.IsDefaultPort) return null;
         var host = u.IdnHost.ToLowerInvariant();
-        if (host is "db-ip.com" or "www.db-ip.com") return true;
-        if (host != "github.com") return false;
+        if (host is "db-ip.com" or "www.db-ip.com") return u.AbsoluteUri;
+        if (host != "github.com") return null;
         var path = u.AbsolutePath.TrimEnd('/');
         return path.Equals("/kotaooka/packet-orbit", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("/kotaooka/packet-orbit/", StringComparison.OrdinalIgnoreCase);
+            || path.StartsWith("/kotaooka/packet-orbit/", StringComparison.OrdinalIgnoreCase) ? u.AbsoluteUri : null;
     }
 
     private static string? Str(JsonElement e, string name) =>
