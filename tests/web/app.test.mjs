@@ -24,6 +24,12 @@ before(async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch({ channel: 'msedge' });
+  if (process.env.CI) {
+    const p = await browser.newPage();
+    const gl = await p.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); const e = c?.getExtension('WEBGL_debug_renderer_info'); return c ? c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER) : 'no webgl2'; });
+    console.log(`webgl: ${gl}, cpus: ${(await import('node:os')).cpus().length}`);
+    await p.close();
+  }
 });
 
 after(async () => { await browser?.close(); server?.close(); });
