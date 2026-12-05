@@ -41,6 +41,7 @@ export async function buildWeb(outDir = join(root, 'dist/web')) {
   const version = await readVersion();
   await buildBundle('web/src/main.js', join(outDir, 'app.js'));
   await copyFile(join(root, 'node_modules/world-atlas/land-110m.json'), join(outDir, 'land.json'));
+  await copyFile(join(root, 'node_modules/world-atlas/countries-110m.json'), join(outDir, 'countries.json'));
   await buildFonts(outDir);
   await copyFile(join(root, 'web/app.css'), join(outDir, 'app.css'));
   const html = (await readFile(join(root, 'web/index.html'), 'utf8')).replaceAll('__VERSION__', version);

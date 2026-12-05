@@ -20,16 +20,51 @@
     <div class="tot"><span class="lbl">送信</span><span id="totUp"><b class="num">0</b><span class="unit">B/s</span></span></div>
     <div class="tot"><span class="lbl">相手</span><b class="num" id="totCount">0</b></div>
   </div>
+  <span class="tag" id="pausedTag" hidden>一時停止中</span>
   <div class="bar-end">
+    <div class="search" id="searchBox">
+      <button type="button" class="pill icon" id="searchBtn" aria-label="検索（Ctrl＋F）" title="検索（Ctrl＋F）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
+        <input type="search" id="search" placeholder="アプリ・相手・国で探す" aria-label="通信を探す" autocomplete="off" spellcheck="false">
+        <span class="search-count num" id="searchCount" aria-live="polite"></span>
+      </div>
+    </div>
+    <button type="button" class="pill icon" id="rankBtn" aria-label="ランキング" aria-pressed="false" title="ランキング"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h15M4 12h10M4 18h6"/></svg></button>
+    <button type="button" class="pill icon" id="pauseBtn" aria-label="一時停止（Space）" aria-pressed="false" title="一時停止（Space）"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M9 6v12M15 6v12"/><path class="i-play" d="M8 5.5v13l10.5-6.5z"/></svg></button>
+    <div class="menu-wrap">
+      <button type="button" class="pill icon" id="exportBtn" aria-label="書き出し" aria-haspopup="menu" aria-expanded="false" title="書き出し"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
+      <div class="menu panel" id="exportMenu" role="menu" hidden>
+        <button type="button" role="menuitem" data-format="csv">いまの一覧を CSV で保存<small>Excel で開けます</small></button>
+        <button type="button" role="menuitem" data-format="png">いまの画面を PNG で保存</button>
+      </div>
+    </div>
     <button type="button" class="pill" id="originBtn" title="出発点を変える"><span class="lbl">出発点</span><span id="originName">未設定</span></button>
     <button type="button" class="pill icon" id="settingsBtn" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"/></svg></button>
   </div>
 </header>
 
 <aside class="legend panel" id="legend" hidden>
-  <h2>アプリ</h2>
-  <ul id="appList"></ul>
-  <p class="hint" id="legendNote"></p>
+  <div class="view" id="legendView">
+    <h2>アプリ</h2>
+    <ul id="appList"></ul>
+    <section class="detail" id="appDetail" hidden></section>
+    <p class="hint" id="legendNote"></p>
+  </div>
+  <div class="view" id="rankView" hidden>
+    <div class="side-head"><h2>ランキング</h2><button type="button" class="c-close" data-close>閉じる</button></div>
+    <div class="seg sm" role="radiogroup" aria-label="種類">
+      <label><input type="radio" name="rankBy" value="peer" checked><span>相手</span></label>
+      <label><input type="radio" name="rankBy" value="country"><span>国</span></label>
+      <label><input type="radio" name="rankBy" value="app"><span>アプリ</span></label>
+    </div>
+    <div class="seg sm" role="radiogroup" aria-label="並べ方">
+      <label><input type="radio" name="rankMode" value="now" checked><span>いまの量</span></label>
+      <label><input type="radio" name="rankMode" value="total"><span>通算の量</span></label>
+    </div>
+    <ol class="rank" id="rankList"></ol>
+  </div>
+  <div class="view" id="countryView" hidden></div>
 </aside>
 
 <section class="card panel" id="card" hidden aria-live="polite"></section>
@@ -40,6 +75,7 @@
 </div>
 
 <div class="toast panel" id="toast" hidden role="status"></div>
+<div class="toast panel notice" id="notice" hidden role="status"></div>
 
 <footer class="foot">
   <span>位置データ <a href="https://db-ip.com" data-external>DB-IP</a>（CC BY 4.0）</span>

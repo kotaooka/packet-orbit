@@ -24,12 +24,29 @@ const BASE = [
   ['chrome', 'Chrome', 'chrome.exe', null, '192.168.1.20', [8009], ['TCP'], '同じネットワーク', null, null, null, null, 0.01e6, 0.004e6, 'private'],
 ];
 
-export function demoFlows() {
-  return BASE.map(([app, appName, exe, host, ip, ports, protos, country, city, region, lat, lon, down, up, kind]) => ({
-    id: `${exe.toLowerCase()}|${ip}`, app, appName, exe, ip, host, ports, protos, kind: kind ?? 'public',
-    country, city, region, lat, lon, down, up, idle: 0,
-  }));
+const CC = { '日本': 'JP', 'アメリカ合衆国': 'US', 'シンガポール': 'SG', 'ドイツ': 'DE', 'オーストラリア': 'AU', 'ベルギー': 'BE', 'アイルランド': 'IE' };
+const ASN = [
+  ['142.250.', 15169, 'Google LLC'], ['35.186.', 15169, 'Google LLC'], ['20.', 8075, 'Microsoft Corporation'], ['13.107.', 8075, 'Microsoft Corporation'],
+  ['104.18.', 13335, 'Cloudflare, Inc.'], ['162.159.', 13335, 'Cloudflare, Inc.'], ['23.', 20940, 'Akamai International B.V.'], ['66.22.', 49544, 'i3D.net B.V'],
+];
+const PIDS = { 'chrome.exe': 11234, 'steam.exe': 8812, 'steamwebhelper.exe': 9120, 'discord.exe': 15020, 'onedrive.exe': 6604, 'spotify.exe': 13408, 'svchost.exe': 1532 };
+
+export function demoFlows(now = Date.now()) {
+  return BASE.map(([app, appName, exe, host, ip, ports, protos, country, city, region, lat, lon, down, up, kind], i) => {
+    const as = kind ? null : ASN.find(([p]) => ip.startsWith(p));
+    return {
+      id: `${exe.toLowerCase()}|${ip}`, app, appName, exe, ip, host, ports, protos, kind: kind ?? 'public',
+      country, cc: CC[country] ?? null, city, region, lat, lon, down, up, idle: 0,
+      asn: as ? as[1] : null, asOrg: as ? as[2] : null,
+      totalDown: Math.round(down * (300 + i * 40)), totalUp: Math.round(up * (300 + i * 40)),
+      firstSeen: new Date(now - (300 + i * 40) * 1000).toISOString(), pid: PIDS[exe.toLowerCase()] ?? 4000 + i,
+    };
+  });
 }
+
+const SIGNERS = { chrome: 'Google LLC', steam: 'Valve Corp.', onedrive: 'Microsoft Corporation', spotify: 'Spotify AB', svchost: 'Microsoft Windows' };
+const DIRS = { chrome: String.raw`C:\Program Files\Google\Chrome\Application`, steam: String.raw`C:\Program Files (x86)\Steam`, discord: String.raw`C:\Users\demo\AppData\Local\Discord\app-1.0.9200`, onedrive: String.raw`C:\Program Files\Microsoft OneDrive`, spotify: String.raw`C:\Users\demo\AppData\Roaming\Spotify`, svchost: String.raw`C:\Windows\System32` };
+const SEP = '\\';
 
 export function totalsOf(flows) {
   return { down: flows.reduce((s, f) => s + f.down, 0), up: flows.reduce((s, f) => s + f.up, 0), count: flows.length };
@@ -46,6 +63,7 @@ export class DemoSource {
     this.geo = mode === 'nogeo' || mode === 'first-run' ? { status: 'missing', updated: null, progress: null, message: null } : { status: 'ready', updated: '2026-12-01', progress: null, message: null };
     this.flows = mode === 'empty' ? [] : demoFlows();
     this.tick = 0;
+    this.revealed = [];
   }
 
   onMessage(fn) { this.handlers.push(fn); }
@@ -80,7 +98,9 @@ export class DemoSource {
     this.flows = base.map((f, i) => {
       const wave = 0.75 + 0.5 * Math.abs(Math.sin(this.tick * 0.7 + i * 1.3));
       const off = i === 6 && this.tick % 24 >= 14;
-      return { ...f, down: off ? 0 : f.down * wave, up: off ? 0 : f.up * wave, idle: off ? (this.tick % 24) - 14 : 0 };
+      const prev = this.flows.find(p => p.id === f.id) ?? f;
+      const down = off ? 0 : f.down * wave, up = off ? 0 : f.up * wave;
+      return { ...f, down, up, idle: off ? (this.tick % 24) - 14 : 0, totalDown: Math.round(prev.totalDown + down), totalUp: Math.round(prev.totalUp + up), firstSeen: prev.firstSeen };
     });
     this.emitSnapshot();
   }
@@ -89,6 +109,17 @@ export class DemoSource {
     this.sent.push(msg);
     if (msg.type === 'setOrigin') { this.originId = msg.id; this.emitState(); this.emitSnapshot(); }
     if (msg.type === 'setTheme') { this.theme = msg.theme; this.emitState(); }
+    if (msg.type === 'procInfo') {
+      const f = this.flows.find(x => x.id === msg.id);
+      if (f) setTimeout(() => this.emit({
+        type: 'procInfo', id: f.id, pid: f.pid, path: [DIRS[f.app] ?? String.raw`C:\Program Files\App`, f.exe].join(SEP),
+        signer: SIGNERS[f.app] ?? null, signature: SIGNERS[f.app] ? 'signed' : 'unsigned',
+      }), 30);
+    }
+    if (msg.type === 'reveal') this.revealed.push(msg.id);
+    if (msg.type === 'exportNow' && (msg.format === 'csv' || msg.format === 'png')) {
+      setTimeout(() => this.emit({ type: 'saved', ok: true, cancelled: false, path: String.raw`C:\Users\demo\Documents\packet-orbit-20261205-090000.` + msg.format }), 30);
+    }
     if (msg.type === 'geo' && msg.action === 'decline') { this.geo = { ...this.geo, status: 'declined' }; this.emitState(); }
     if (msg.type === 'geo' && msg.action === 'download') {
       this.geo = { status: 'downloading', updated: null, progress: 0, message: null };

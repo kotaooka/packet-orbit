@@ -16,11 +16,11 @@ export function ll2v(lat, lon, r = 1) {
 const THEMES = {
   dark: {
     sea: ['#191A4C', '#121238'], landGlow: 'rgba(124,140,255,.25)', land: '#2F3170', coast: 'rgba(170,176,255,.55)', grat: 'rgba(170,176,255,.08)',
-    atmosphere: '#8E9BFF', atmoK: 0.75, ambient: 0.9, key: 1.6, origin: '#FFFFFF', additive: true, glow: 0.14,
+    atmosphere: '#8E9BFF', atmoK: 0.75, ambient: 0.9, key: 1.6, origin: '#FFFFFF', additive: true, glow: 0.14, hiFill: 'rgba(124,140,255,.35)', hiLine: '#C9CFFF',
   },
   light: {
     sea: ['#E4E0F8', '#F4F2FD'], landGlow: 'rgba(138,124,255,.18)', land: '#CDC6EE', coast: 'rgba(110,96,220,.5)', grat: 'rgba(90,76,200,.08)',
-    atmosphere: '#8A7CFF', atmoK: 0.55, ambient: 1.6, key: 1.1, origin: '#2A2370', additive: false, glow: 0.1,
+    atmosphere: '#8A7CFF', atmoK: 0.55, ambient: 1.6, key: 1.1, origin: '#2A2370', additive: false, glow: 0.1, hiFill: 'rgba(138,124,255,.3)', hiLine: '#5B4BE0',
   },
 };
 
@@ -43,7 +43,7 @@ export class Globe {
     this.filter = null;
     this.selected = null;
     this.origin = null;
-    this.listeners = { select: [] };
+    this.listeners = { select: [], country: [] };
     this.dot = dotTexture();
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -110,6 +110,11 @@ export class Globe {
     ctx.beginPath(); path(this.land); ctx.fillStyle = t.land; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = t.coast; ctx.stroke();
     ctx.beginPath(); path(geoGraticule10()); ctx.lineWidth = 1.2; ctx.strokeStyle = t.grat; ctx.stroke();
+    if (this.highlight) {
+      ctx.save(); ctx.beginPath(); path(this.highlight); ctx.fillStyle = t.hiFill; ctx.fill();
+      ctx.filter = 'blur(6px)'; ctx.lineWidth = 10; ctx.strokeStyle = t.hiLine; ctx.stroke();
+      ctx.filter = 'none'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+    }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
@@ -264,9 +269,19 @@ export class Globe {
     arc.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   }
 
-  setFilter(app) {
-    this.filter = app;
-    if (this.selected && app && this.arcs.get(this.selected)?.flow.app !== app) this.emitSelect(null);
+  setFilter(pred) {
+    this.filter = typeof pred === 'function' ? pred : typeof pred === 'string' ? (f => f.app === pred) : null;
+    const sel = this.selected && this.arcs.get(this.selected);
+    if (sel && this.filter && !this.filter(sel.flow)) this.emitSelect(null);
+  }
+
+  highlightCountry(country) {
+    this.highlight = country || null;
+    this.ready.then(() => {
+      this.earthMat.map?.dispose();
+      this.earthMat.map = this.paintTexture(THEMES[this.theme]);
+      this.earthMat.needsUpdate = true;
+    });
   }
 
   select(id) { this.emitSelect(id && this.arcs.has(id) ? id : null); }
@@ -276,7 +291,7 @@ export class Globe {
     for (const fn of this.listeners.select) fn(id ? this.arcs.get(id).flow : null);
   }
 
-  visible(arc) { return !this.filter || arc.flow.app === this.filter; }
+  visible(arc) { return !this.filter || this.filter(arc.flow); }
 
   screenPos(id) {
     const arc = this.arcs.get(id);
@@ -299,7 +314,15 @@ export class Globe {
       const hits = this.raycaster.intersectObjects(targets.map(a => a.hit), false);
       const earthHit = this.earth ? this.raycaster.intersectObject(this.earth, false)[0] : null;
       const hit = hits.find(h => !earthHit || h.distance <= earthHit.distance + 0.001);
-      this.emitSelect(hit ? targets.find(a => a.hit === hit.object).id : null);
+      if (hit) { this.emitSelect(targets.find(a => a.hit === hit.object).id); return; }
+      if (this.selected) this.emitSelect(null);
+      if (earthHit) {
+        const v = this.group.worldToLocal(earthHit.point.clone()).normalize();
+        const lat = 90 - Math.acos(Math.max(-1, Math.min(1, v.y))) / D;
+        let lon = Math.atan2(v.z, -v.x) / D - 180;
+        if (lon < -180) lon += 360;
+        for (const fn of this.listeners.country) fn({ lat, lon });
+      } else for (const fn of this.listeners.country) fn(null);
     });
   }
 

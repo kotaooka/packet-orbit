@@ -157,3 +157,194 @@ test('通信量が変わって弧の太さが変わっても、弧は消えず�
   assert.ok(shown.shown > 0.5, JSON.stringify(shown));
   await page.close();
 });
+
+const visibleArcs = page => page.evaluate(() => [...window.__po.globe.arcs.values()].filter(a => window.__po.globe.visible(a)).map(a => a.id).sort());
+
+test('カードの見出しはホスト名で、その下に国と都市。ホスト名が無ければ IP アドレス、長くてもはみ出さない', async () => {
+  const { page, errors } = await open('static');
+  await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
+  await page.locator('#card.open').waitFor();
+  assert.equal(await page.locator('#card .c-title').innerText(), 'cache4-tyo1.steamcontent.com');
+  assert.match(await page.locator('#card .c-place').innerText(), /日本\s*Osaka/);
+  await page.evaluate(() => window.__po.globe.select('chrome.exe|192.168.1.20'));
+  await page.waitForFunction(() => document.querySelector('#card .c-title')?.textContent === '192.168.1.20');
+  assert.match(await page.locator('#card .c-place').innerText(), /同じネットワーク/);
+  const long = 'a1234567890-b1234567890-c1234567890-d1234567890.example.com';
+  await page.evaluate(h => { const s = window.__po.source; s.flows[3].host = h; s.emitSnapshot(); window.__po.globe.select('steam.exe|23.62.226.17'); }, long);
+  await page.waitForFunction(h => document.querySelector('#card .c-title')?.textContent === h, long);
+  const fit = await page.locator('#card').evaluate(c => c.scrollWidth <= c.clientWidth);
+  assert.ok(fit);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('カードに直近の折れ線・通算の量・つながっている時間・運営元・プロセスの情報が出る', async () => {
+  const { page, errors } = await open('live');
+  await page.evaluate(() => window.__po.globe.select('chrome.exe|142.250.196.110'));
+  await page.locator('#card.open').waitFor();
+  await page.waitForTimeout(3200);
+  const pts = await page.locator('#card .spark path.down').getAttribute('d');
+  assert.ok(pts.split(/[ML]/).filter(Boolean).length >= 3, pts);
+  const text = await page.locator('#card').innerText();
+  assert.match(text, /通算の受信/);
+  assert.match(text, /つながっている時間\s*\d+ 分/);
+  assert.match(text, /AS15169 Google LLC/);
+  await page.waitForFunction(() => /chrome\.exe/.test(document.querySelector('#card .c-path')?.textContent ?? ''));
+  assert.match(await page.locator('#card').innerText(), /Google LLC/);
+  assert.match(await page.locator('#card').innerText(), /11234/);
+  await page.locator('#card .c-reveal').click();
+  assert.deepEqual(await page.evaluate(() => window.__po.source.revealed), ['chrome.exe|142.250.196.110']);
+  assert.ok(await page.evaluate(() => window.__po.source.sent.some(m => m.type === 'procInfo' && m.id === 'chrome.exe|142.250.196.110')));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('署名の無い実行ファイルは「署名なし」と出る', async () => {
+  const { page } = await open('static');
+  await page.evaluate(() => window.__po.globe.select('discord.exe|66.22.231.40'));
+  await page.waitForFunction(() => /署名なし/.test(document.querySelector('#card')?.textContent ?? ''));
+  await page.close();
+});
+
+test('コピーのボタンで IP アドレスがクリップボードに入る', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?demo=static`);
+  await page.waitForFunction(() => window.__po && document.body.classList.contains('ready'));
+  await page.evaluate(() => window.__po.globe.ready);
+  await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
+  await page.locator('#card.open').waitFor();
+  await page.locator('#card button[data-copy="ip"]').click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '23.62.226.17');
+  await ctx.close();
+});
+
+test('検索で当てはまる弧だけが残って件数が出て、凡例の絞り込みと同時に効き、Esc で消える', async () => {
+  const { page } = await open('static');
+  await page.keyboard.press('Control+f');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'search');
+  await page.keyboard.type('steam');
+  await page.waitForTimeout(200);
+  assert.deepEqual(await visibleArcs(page), ['steam.exe|23.62.226.17', 'steamwebhelper.exe|23.59.200.146']);
+  assert.match(await page.locator('#searchCount').innerText(), /2 件/);
+  await page.locator('#search').fill('github');
+  await page.locator('#appList button[data-app=chrome]').click();
+  await page.waitForTimeout(200);
+  assert.deepEqual(await visibleArcs(page), ['chrome.exe|20.27.177.113']);
+  await page.locator('#search').fill('ireland');
+  await page.waitForTimeout(200);
+  assert.deepEqual(await visibleArcs(page), []);
+  await page.locator('#search').focus();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#search').inputValue(), '');
+  assert.equal((await visibleArcs(page)).every(id => id.startsWith('chrome.exe')), true);
+  await page.close();
+});
+
+test('凡例のアプリを押すと詳細が開き、相手が量の順に並び、行を押すと詳細カードが開く', async () => {
+  const { page } = await open('static');
+  await page.locator('#appList button[data-app=chrome]').click();
+  await page.locator('#appDetail').waitFor();
+  const ids = await page.locator('#appDetail [data-id]').evaluateAll(els => els.map(e => e.dataset.id));
+  assert.deepEqual(ids, ['chrome.exe|142.250.196.110', 'chrome.exe|104.18.32.47', 'chrome.exe|20.27.177.113', 'chrome.exe|192.168.1.20']);
+  assert.match(await page.locator('#appDetail').innerText(), /4 件/);
+  assert.match(await page.locator('#appDetail').innerText(), /日本/);
+  await page.locator('#appDetail [data-id="chrome.exe|104.18.32.47"]').click();
+  await page.locator('#card.open').waitFor();
+  assert.equal(await page.locator('#card .c-title').innerText(), 'api.example-ai.com');
+  await page.locator('#appList button[data-app=chrome]').click();
+  await page.locator('#appDetail').waitFor({ state: 'hidden' });
+  await page.close();
+});
+
+test('国を押すとその国の一覧が出て、弧の無い国では「ありません」と出て、Esc で閉じる', async () => {
+  const { page } = await open('static');
+  await page.waitForFunction(() => window.__po.countries?.length > 100);
+  const pick = (lat, lon) => page.evaluate(([lat, lon]) => window.__po.globe.listeners.country.forEach(fn => fn({ lat, lon })), [lat, lon]);
+  await pick(36, 138);
+  await page.locator('#countryView').waitFor();
+  const t = await page.locator('#countryView').innerText();
+  assert.match(t, /日本/);
+  assert.equal(await page.locator('#countryView [data-id]').count(), 3);
+  assert.ok(await page.evaluate(() => !!window.__po.globe.highlight));
+  await pick(39, -98);
+  await page.waitForFunction(() => document.querySelectorAll('#countryView [data-id]').length === 3);
+  await pick(-82, 30);
+  await page.waitForFunction(() => /この国との通信はありません/.test(document.querySelector('#countryView')?.textContent ?? ''));
+  await page.keyboard.press('Escape');
+  await page.locator('#countryView').waitFor({ state: 'hidden' });
+  assert.ok(await page.evaluate(() => !window.__po.globe.highlight));
+  await page.close();
+});
+
+test('ランキングは相手・国・アプリの上位を量の順に出し、行を押すと対応するものが開く', async () => {
+  const { page } = await open('static');
+  await page.locator('#rankBtn').click();
+  await page.locator('#rankView').waitFor();
+  const first = () => page.locator('#rankView .rank-row').first().innerText();
+  assert.match(await first(), /googlevideo/);
+  assert.ok(await page.locator('#rankView .rank-row').count() <= 10);
+  await page.locator('#rankView label:has(input[value=country])').click();
+  assert.match(await first(), /日本/);
+  await page.locator('#rankView label:has(input[value=total])').click();
+  await page.locator('#rankView label:has(input[value=app])').click();
+  assert.match(await first(), /Chrome|Steam/);
+  await page.locator('#rankView label:has(input[value=now])').click();
+  assert.match(await first(), /Chrome/);
+  await page.locator('#rankView .rank-row').first().click();
+  await page.locator('#appDetail').waitFor();
+  assert.equal(await page.locator('#rankView').isVisible(), false);
+  await page.locator('#rankBtn').click();
+  await page.locator('#rankView label:has(input[value=peer])').click();
+  await page.locator('#rankView .rank-row').first().click();
+  await page.locator('#card.open').waitFor();
+  assert.match(await page.locator('#card .c-title').innerText(), /googlevideo/);
+  await page.close();
+});
+
+test('一時停止の間は画面が変わらず、再開すると今の状態に戻る', async () => {
+  const { page } = await open('live');
+  await page.waitForTimeout(1200);
+  await page.locator('#stage').focus();
+  await page.keyboard.press(' ');
+  await page.locator('#pausedTag').waitFor();
+  assert.equal(await page.locator('#pauseBtn').getAttribute('aria-pressed'), 'true');
+  const a = await page.locator('#totDown').innerText();
+  await page.waitForTimeout(2200);
+  assert.equal(await page.locator('#totDown').innerText(), a);
+  await page.locator('#pauseBtn').click();
+  await page.locator('#pausedTag').waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1200);
+  assert.notEqual(await page.locator('#totDown').innerText(), a);
+  await page.close();
+});
+
+test('書き出しの CSV と PNG で exportNow が送られ、保存した場所が出る', async () => {
+  const { page } = await open('static');
+  await page.locator('#exportBtn').click();
+  await page.locator('#exportMenu button[data-format=csv]').click();
+  await page.waitForFunction(() => /packet-orbit-.*\.csv/.test(document.querySelector('#notice')?.textContent ?? ''));
+  await page.locator('#exportBtn').click();
+  await page.locator('#exportMenu button[data-format=png]').click();
+  const sent = await page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'exportNow').map(m => m.format));
+  assert.deepEqual(sent, ['csv', 'png']);
+  await page.close();
+});
+
+test('960×600 で上の帯のボタンが重ならずに収まり、パネルとカードも重ならない', async () => {
+  const { page } = await open('static', { viewport: { width: 960, height: 600 } });
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('.bar > *, .bar-end > *')].filter(e => e.offsetParent && !e.classList.contains('bar-end')).map(e => { const r = e.getBoundingClientRect(); return { id: e.id || e.className, l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
+  for (const b of boxes) assert.ok(b.l >= 0 && b.r <= 960, JSON.stringify(b));
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    assert.ok(a.r <= b.l + 0.5 || b.r <= a.l + 0.5 || a.b <= b.t || b.b <= a.t, `${JSON.stringify(a)} ${JSON.stringify(b)}`);
+  }
+  await page.locator('#rankBtn').click();
+  await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
+  await page.locator('#card.open').waitFor();
+  await page.waitForTimeout(400);
+  const [l, c] = await Promise.all([page.locator('#legend').boundingBox(), page.locator('#card').boundingBox()]);
+  assert.ok(c.x + c.width <= l.x || c.y >= l.y + l.height, `legend ${JSON.stringify(l)} card ${JSON.stringify(c)}`);
+  await page.close();
+});
