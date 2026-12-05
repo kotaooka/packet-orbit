@@ -89,11 +89,27 @@ public class HostControllerTests
     [InlineData("https://github.com.evil.example/kotaooka/packet-orbit", false)]
     [InlineData("file:///C:/Windows/System32/calc.exe", false)]
     [InlineData("not a url", false)]
+    [InlineData("https://github.com/kotaooka/packet-orbit/\" \"C:/Windows/System32/calc.exe", false)]
+    [InlineData("https://github.com/kotaooka/packet-orbit/ x", false)]
+    [InlineData("https://github.com/kotaooka/packet-orbit/	x", false)]
     public void OpenUrl_only_opens_allowed_https_urls(string url, bool opened)
     {
         var f = new Fixture();
         f.Controller.Handle(JsonSerializer.Serialize(new { type = "openUrl", url }));
         Assert.Equal(opened, f.Opened.Count == 1);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/kotaooka/packet-orbit", "https://github.com/kotaooka/packet-orbit")]
+    [InlineData("https://GitHub.com/kotaooka/packet-orbit/releases/latest", "https://github.com/kotaooka/packet-orbit/releases/latest")]
+    [InlineData("https://db-ip.com", "https://db-ip.com/")]
+    [InlineData("https://github.com/kotaooka/packet-orbit/issues?q=a%20b", "https://github.com/kotaooka/packet-orbit/issues?q=a%20b")]
+    public void OpenUrl_passes_the_url_in_the_form_that_was_checked(string url, string expected)
+    {
+        var f = new Fixture();
+        f.Controller.Handle(JsonSerializer.Serialize(new { type = "openUrl", url }));
+        Assert.Equal(expected, Assert.Single(f.Opened));
+        Assert.Equal(expected, HostController.AllowedUrl(url));
     }
 
     [Theory]
