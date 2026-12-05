@@ -51,8 +51,8 @@ function renderCard() {
   const sub = [...new Set([f.city, f.region].filter(Boolean))].join(EN ? ', ' : '・');
   card.innerHTML = `
     <div class="c-app"><span class="sw" aria-hidden="true"></span>${h(tr(f.appName))}<small>${h(f.exe)}</small></div>
+    <p class="c-title">${h(f.host || f.ip).replace(/([./-])/g, '$1<wbr>')}</p>
     <p class="c-place">${h(tr(f.country))}${sub ? `<span>${h(sub)}</span>` : ''}</p>
-    <p class="c-host">${h(f.host || f.ip)}</p>
     <dl class="c-rates"><div><dt>${T.down}</dt><dd>${num(f.down)}</dd></div><div><dt>${T.up}</dt><dd>${num(f.up)}</dd></div></dl>
     <dl class="c-meta"><div><dt>${T.proto}</dt><dd>${h(f.protos.join(EN ? ', ' : '・'))}${EN ? ', ' : '　'}${h(T.port(f.ports.join(EN ? ', ' : '・')))}</dd></div><div><dt>${T.dist}</dt><dd>${f.lat != null && origin ? T.km(distanceKm(origin, f)) : '—'}</dd></div></dl>
     <button type="button" class="c-close">${T.close}</button>`;
@@ -126,7 +126,17 @@ document.querySelectorAll('[data-step]').forEach(el => io.observe(el));
 const fade = () => {
   const end = $('privacy').getBoundingClientRect().top;
   const k = Math.max(0, Math.min(1, end / innerHeight));
-  $('globe').style.opacity = String(0.15 + 0.85 * k);
+  let o = 0.15 + 0.85 * k;
+  if (!mqWide.matches) {
+    const clamp = v => Math.max(0, Math.min(1, v));
+    const g = $('globe').getBoundingClientRect();
+    const copy = document.querySelector('.hero-copy').getBoundingClientRect();
+    const hero = document.querySelector('.hero').getBoundingClientRect();
+    const over = clamp((g.bottom - copy.top - 60) / (innerHeight * 0.2));
+    const stay = clamp((hero.bottom - g.top - innerHeight * 0.25) / (innerHeight * 0.2));
+    o *= 1 - 0.8 * over * stay;
+  }
+  $('globe').style.opacity = String(o);
 };
 addEventListener('scroll', fade, { passive: true });
 fade();

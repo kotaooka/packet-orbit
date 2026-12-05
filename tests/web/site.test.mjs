@@ -60,6 +60,7 @@ for (const l of LANGS) {
     const text = await page.locator('#card').textContent();
     assert.ok(text.includes(l.down), text);
     assert.ok(text.includes(l.country), text);
+    assert.equal(await page.locator('#card .c-title').textContent(), 'singapore1234.discord.media');
     assert.deepEqual(page.failed, []);
     assert.deepEqual(errors, []);
     await page.close();
@@ -86,3 +87,26 @@ for (const [viewport, path] of [[{ width: 1280, height: 800 }, ''], [{ width: 37
     await page.close();
   });
 }
+
+test('スマホの幅では、本文が地球儀に重なる間は地球儀を薄くし、説明の間の空白を詰める', async () => {
+  const { page, errors } = await open({ width: 390, height: 844 }, 'ja/');
+  const op = () => page.evaluate(() => +getComputedStyle(document.getElementById('globe')).opacity);
+  await page.waitForTimeout(1200);
+  assert.ok(await op() > 0.9, `top ${await op()}`);
+  await page.evaluate(() => { const r = document.querySelector('.lead').getBoundingClientRect(); window.scrollTo(0, scrollY + r.top - innerHeight * 0.3); });
+  await page.waitForTimeout(400);
+  assert.ok(await op() < 0.45, `over text ${await op()}`);
+  await centerOn(page, '[data-step=color]');
+  await page.waitForTimeout(400);
+  assert.ok(await op() > 0.9, `tour ${await op()}`);
+  const gaps = await page.evaluate(() => {
+    const steps = [...document.querySelectorAll('.step')].map(e => e.getBoundingClientRect());
+    const title = document.querySelector('.tour-title').getBoundingClientRect();
+    return [steps[0].top - title.bottom, ...steps.slice(1).map((r, i) => r.top - steps[i].bottom)].map(g => g / innerHeight);
+  });
+  assert.ok(gaps.every(g => g <= 0.36), JSON.stringify(gaps));
+  const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('privacy')).paddingTop));
+  assert.ok(pad <= 64, String(pad));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
