@@ -39,6 +39,33 @@ public sealed class GeoDbUpdaterTests : IDisposable
         Assert.Equal("https://download.db-ip.com/free/dbip-city-lite-2027-01.mmdb.gz", GeoDbUpdater.UrlFor(2027, 1).ToString());
     }
 
+    [Fact]
+    public void 運営元のデータの取得先はASNの公開ファイル()
+    {
+        Assert.Equal("https://download.db-ip.com/free/dbip-asn-lite-2026-12.mmdb.gz", GeoDbUpdater.UrlFor(GeoDbKind.Asn, 2026, 12).ToString());
+        Assert.Equal("https://download.db-ip.com/free/dbip-city-lite-2026-12.mmdb.gz", GeoDbUpdater.UrlFor(GeoDbKind.City, 2026, 12).ToString());
+    }
+
+    [Fact]
+    public async Task 運営元のデータは月の名前のASNのファイルとして置く()
+    {
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Gzip(FakeMmdb())) });
+        var updater = new GeoDbUpdater(new HttpClient(handler), _dir, _time, GeoDbKind.Asn);
+        var path = await updater.DownloadAsync(null, CancellationToken.None);
+        Assert.Equal(Path.Combine(_dir, "dbip-asn-lite-2026-12.mmdb"), path);
+        Assert.Equal("https://download.db-ip.com/free/dbip-asn-lite-2026-12.mmdb.gz", Assert.Single(handler.Urls));
+    }
+
+    [Fact]
+    public void 古いファイルを消すときは同じ種類のファイルだけを消す()
+    {
+        foreach (var n in new[] { "dbip-city-lite-2026-11.mmdb", "dbip-city-lite-2026-12.mmdb", "dbip-asn-lite-2026-11.mmdb", "dbip-asn-lite-2026-12.mmdb" })
+            File.WriteAllText(Path.Combine(_dir, n), "x");
+        GeoDbUpdater.CleanupOld(_dir, Path.Combine(_dir, "dbip-asn-lite-2026-12.mmdb"), GeoDbKind.Asn);
+        Assert.Equal(new[] { "dbip-asn-lite-2026-12.mmdb", "dbip-city-lite-2026-11.mmdb", "dbip-city-lite-2026-12.mmdb" },
+            Directory.GetFiles(_dir).Select(Path.GetFileName).Order().ToArray());
+    }
+
     [Theory]
     [InlineData(null, true)]
     [InlineData("2026-11-04", true)]

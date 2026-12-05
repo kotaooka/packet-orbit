@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja" data-version="__VERSION__" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>packet-orbit — PC の通信先を、地球儀の光の弧で</title>
+<meta name="description" content="packet-orbit は、Windows の PC がいま世界のどこと通信しているかを、アプリごとの色の光の弧で 3D の地球儀に描くアプリです。通信の情報は PC の外に出しません。">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="packet-orbit">
+<meta property="og:description" content="PC の通信先を、地球儀の光の弧で。">
+<meta property="og:image" content="https://kotaooka.github.io/packet-orbit/assets/app.jpg">
+<meta property="og:type" content="website">
+<link rel="alternate" hreflang="en" href="https://kotaooka.github.io/packet-orbit/">
+<link rel="alternate" hreflang="ja" href="https://kotaooka.github.io/packet-orbit/ja/">
+<link rel="canonical" href="https://kotaooka.github.io/packet-orbit/ja/">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../site.css">
+<script type="module" src="../site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<div class="globe" id="globe" aria-hidden="true"></div>
+<svg class="leader" id="leader" aria-hidden="true"><line id="leaderLine"></line><circle id="leaderDot" r="3.5"></circle></svg>
+
+<header class="nav">
+  <a class="logo" href="#top"><img src="../assets/icon.svg" alt="" width="28" height="28">packet-orbit</a>
+  <nav aria-label="ページ内">
+    <a href="#see">見えるもの</a><a href="#more">できること</a><a href="#privacy">プライバシー</a><a href="#how">しくみ</a><a href="#download">ダウンロード</a>
+    <a href="https://github.com/kotaooka/packet-orbit">GitHub</a>
+    <a class="lang" href="../" hreflang="en" lang="en">English</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero" id="top" data-step="none">
+  <div class="hero-copy">
+    <p class="eyebrow">Windows アプリ ・ 無料 ・ オープンソース</p>
+    <h1>あなたの PC が、<br>いま世界の<em>どこ</em>と<br>話しているか。</h1>
+    <p class="lead">packet-orbit は、アプリごとの通信先を 3D の地球儀に光の弧で描きます。動画を見ているとき、ゲームをダウンロードしているとき、何もしていないつもりのとき。データがどこへ飛んでいるのかが、ひと目で分かります。</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/kotaooka/packet-orbit/releases/latest">Windows 版をダウンロード</a>
+      <a class="btn" href="#how">しくみを見る</a>
+    </div>
+    <p class="meta"><span class="ver">v__VERSION__</span> ・ Windows 11 ・ 管理者として実行</p>
+  </div>
+  <div class="stats panel" aria-label="デモの通信量">
+    <div><span class="lbl">受信</span><span id="sDown"><b class="num">0</b><span class="unit">B/s</span></span></div>
+    <div><span class="lbl">送信</span><span id="sUp"><b class="num">0</b><span class="unit">B/s</span></span></div>
+    <div><span class="lbl">相手</span><b class="num" id="sCount">0</b></div>
+  </div>
+  <p class="try">これはデモのデータで動いている本物の地球儀です。ドラッグで回し、光の弧をクリックすると詳細が出ます。</p>
+</section>
+
+<section class="tour" id="see" aria-labelledby="seeTitle">
+  <h2 class="tour-title" id="seeTitle">見えるもの</h2>
+  <article class="step panel" data-step="color">
+    <p class="step-no">01</p>
+    <h3>アプリごとに、色が違う</h3>
+    <p>Chrome は紫、Steam は金、Discord は桃色。どのアプリがどこへつないでいるかを色で見分けます。一覧のアプリをクリックすると、そのアプリの弧だけが残ります。</p>
+    <ul class="chips"><li class="chip" data-app="chrome">Chrome</li><li class="chip" data-app="steam">Steam</li><li class="chip" data-app="discord">Discord</li><li class="chip" data-app="onedrive">OneDrive</li><li class="chip" data-app="spotify">Spotify</li></ul>
+  </article>
+  <article class="step panel" data-step="volume">
+    <p class="step-no">02</p>
+    <h3>太さと粒の流れが、通信量</h3>
+    <p>たくさん受け取っている相手ほど弧が太く明るくなり、弧の上を流れる光の粒が速くなります。通信が止まると、弧はゆっくり消えていきます。</p>
+  </article>
+  <article class="step panel" data-step="detail">
+    <p class="step-no">03</p>
+    <h3>弧をクリックすると、相手が分かる</h3>
+    <p>相手のホスト名（github.com など）、国と都市、IP アドレス、方式とポート番号、いまの受信と送信の量、PC のどのアプリの通信か。気になった通信をその場で確かめられます。</p>
+  </article>
+  <div class="card panel" id="card" hidden aria-live="polite"></div>
+</section>
+
+<section class="sheet" id="privacy" aria-labelledby="privTitle">
+  <div class="wrap">
+    <h2 id="privTitle" class="reveal">通信の情報は、PC の外に出しません。</h2>
+    <div class="grid3">
+      <article class="point reveal"><h3>調べるのは PC の中だけ</h3><p>相手の国と都市は、PC に取り込んだ位置データの中から探します。どのアドレスと通信したかを、どこかに問い合わせることはありません。</p></article>
+      <article class="point reveal"><h3>外への接続は 1 つだけ</h3><p>packet-orbit 自身が外へつなぐのは、位置データ（約 60 MB）と運営元のデータ（約 5 MB）を download.db-ip.com から取り込むときだけです。取り込むかどうかは最初に確かめます。</p></article>
+      <article class="point reveal"><h3>記録は PC の中だけ</h3><p>通信の記録は PC の中にだけ保存し（既定で 7 日分。記録しない設定もあります）、期間を過ぎると自動で消えます。解析のための情報は送りません。ソースコードはすべて公開しています。</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="sheet alt" id="how" aria-labelledby="howTitle">
+  <div class="wrap">
+    <h2 id="howTitle" class="reveal">しくみ</h2>
+    <ol class="flow reveal">
+      <li><span class="n">1</span><h3>Windows の通信の記録</h3><p>Windows が持っている通信の記録のしくみ（ETW）から、どのアプリがどの相手と何バイトやりとりしたかを受け取ります。このために管理者として動かします。</p></li>
+      <li><span class="n">2</span><h3>PC の中の位置データ</h3><p>相手の IP アドレスを、DB-IP の無料のデータで国・都市・運営元に変えます。相手の名前は、Windows が名前を調べたときの記録から拾います。</p></li>
+      <li><span class="n">3</span><h3>地球儀に描く</h3><p>1 秒ごとにアプリと相手ごとの量をまとめ、出発点の都市から相手の場所まで、光の弧を描きます。10 秒ごとのまとめは、PC の中の記録に残します。</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sheet" id="more" aria-labelledby="moreTitle">
+  <div class="wrap">
+    <h2 id="moreTitle" class="reveal">ほかにも、できること</h2>
+    <div class="grid3">
+      <article class="point reveal"><h3>3 つの表示</h3><p>地球儀、世界地図、流れの図（アプリ → 国 → 相手を、通信量に応じた太さの帯でつないだ図）を、1・2・3 のキーで切り替えます。</p></article>
+      <article class="point reveal"><h3>過去の通信を再生</h3><p>通信を 10 秒ごとにまとめて PC の中に記録します（既定で 7 日分）。タイムラインで時刻を選ぶと、その時刻の通信を再生します。JSON や CSV でも書き出せます。</p></article>
+      <article class="point reveal"><h3>通信の詳しい中身</h3><p>見出しはホスト名。国と都市、直近 60 秒の折れ線、通算の量、相手の運営元、アプリの実行ファイルの場所と署名まで確かめられます。</p></article>
+      <article class="point reveal"><h3>探す・並べる</h3><p>アプリ・ホスト名・IP アドレス・国・運営元で弧を絞り込み（Ctrl＋F）、相手・国・アプリを通信量の多い順に並べます。国をクリックすると、その国との通信の一覧が出ます。</p></article>
+      <article class="point reveal"><h3>昼と夜</h3><p>実際の太陽の位置に合わせて夜側が暗くなり、大都市の明かりが灯ります。新しい相手が現れると、弧が伸びて波紋が広がります。</p></article>
+      <article class="point reveal"><h3>シネマモード</h3><p>C キーを押すと、通信量の多い相手をカメラが 8 秒ずつ巡ります。Space で画面を止め、画面を PNG に、接続の一覧を CSV に保存できます。</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="sheet alt" id="screens" aria-labelledby="shotTitle">
+  <div class="wrap">
+    <h2 id="shotTitle" class="reveal">アプリの画面</h2>
+    <figure class="shot reveal">
+      <video id="demo" data-src="../assets/demo.webm" poster="../assets/app.jpg" preload="none" muted loop playsinline width="1280" height="800" aria-label="packet-orbit の画面の動き"></video>
+      <figcaption>デモのデータで動かした画面。右の一覧はアプリごとの通信量です。</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sheet" id="download" aria-labelledby="dlTitle">
+  <div class="wrap dl">
+    <div class="reveal">
+      <h2 id="dlTitle">ダウンロード</h2>
+      <p class="lead">GitHub の Release から zip をダウンロードして、展開した中の <code>packet-orbit.exe</code> を開くだけです。インストールは要りません。</p>
+      <a class="btn primary big" href="https://github.com/kotaooka/packet-orbit/releases/latest">最新版（v__VERSION__）を GitHub で開く</a>
+    </div>
+    <div class="reqs reveal">
+      <h3>動かす環境</h3>
+      <ul><li>Windows 11（64 ビット）</li><li>管理者として実行できること（起動時に確認が出ます）</li><li>Microsoft Edge WebView2 ランタイム（Windows 11 には入っています）</li></ul>
+      <h3>「Windows によって PC が保護されました」と出たら</h3>
+      <ol><li>「詳細情報」を押す</li><li>アプリ名が packet-orbit.exe であることを確かめて「実行」を押す</li></ol>
+      <p class="note">署名のない個人のアプリなので、この確認が出ます。中身はすべて GitHub で読めます。</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="foot-top"><img src="../assets/icon.svg" alt="" width="22" height="22"> packet-orbit <span class="ver">v__VERSION__</span> ・ <a href="https://github.com/kotaooka/packet-orbit">GitHub</a> ・ MIT License</p>
+    <p class="credits">IP の位置データと運営元のデータ：<a href="https://db-ip.com">IP Geolocation by DB-IP</a>（CC BY 4.0）。地球儀の描画：three.js（MIT）。地図の輪郭：Natural Earth / world-atlas（パブリックドメイン・ISC）。d3-geo・topojson-client（ISC）。d3-sankey（BSD-3-Clause）。書体：Zen Kaku Gothic New・Outfit（SIL Open Font License 1.1）。</p>
+  </div>
+</footer>
+</body>
+</html>

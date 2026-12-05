@@ -126,4 +126,62 @@ public class FlowAggregatorTests
         Parallel.For(0, 4000, _ => agg.Add(Ev("8.8.8.8", 443, Proto.Tcp, Direction.Receive, 1)));
         Assert.Equal(4000, Assert.Single(agg.Snapshot()).DownPerSec);
     }
+
+    [Fact]
+    public void 起動してからの受信と送信の合計を秒をまたいで数える()
+    {
+        var agg = new FlowAggregator(_time);
+        for (var i = 0; i < 3; i++)
+        {
+            agg.Add(Ev("8.8.8.8", 443, Proto.Tcp, Direction.Receive, 1000));
+            agg.Add(Ev("8.8.8.8", 443, Proto.Tcp, Direction.Send, 10));
+            _time.Advance(TimeSpan.FromSeconds(2));
+            agg.Snapshot();
+        }
+        agg.Add(Ev("8.8.8.8", 443, Proto.Tcp, Direction.Receive, 1));
+        var f = Assert.Single(agg.Snapshot());
+        Assert.Equal(3001, f.TotalDown);
+        Assert.Equal(30, f.TotalUp);
+        Assert.Equal(T0, f.FirstSeen);
+    }
+
+    [Fact]
+    public void 期限切れで消えた相手が戻っても合計と最初に見えた時刻は続く()
+    {
+        var agg = new FlowAggregator(_time);
+        agg.Add(Ev("8.8.8.8", 443, Proto.Tcp, Direction.Receive, 500));
+        _time.Advance(TimeSpan.FromSeconds(30));
+        Assert.Empty(agg.Snapshot());
+        agg.Add(Ev("8.8.8.8", 443, Proto.Tcp, Direction.Receive, 700));
+        var f = Assert.Single(agg.Snapshot());
+        Assert.Equal(1200, f.TotalDown);
+        Assert.Equal(T0, f.FirstSeen);
+    }
+
+    [Fact]
+    public void 最後に見えたプロセスIDを持つ()
+    {
+        var agg = new FlowAggregator(_time);
+        agg.Add(Ev("8.8.8.8", 443, Proto.Tcp, Direction.Receive, 1, pid: 100));
+        agg.Add(Ev("8.8.8.8", 443, Proto.Tcp, Direction.Receive, 1, pid: 200));
+        Assert.Equal(200, Assert.Single(agg.Snapshot()).Pid);
+    }
+
+    [Fact]
+    public void 覚えておく相手の数を超えたら古いものから合計を捨てる()
+    {
+        var agg = new FlowAggregator(_time, maxKnown: 2);
+        agg.Add(Ev("1.1.1.1", 443, Proto.Tcp, Direction.Receive, 100));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        agg.Add(Ev("2.2.2.2", 443, Proto.Tcp, Direction.Receive, 100));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        agg.Add(Ev("3.3.3.3", 443, Proto.Tcp, Direction.Receive, 100));
+        _time.Advance(TimeSpan.FromSeconds(30));
+        agg.Snapshot();
+        agg.Add(Ev("1.1.1.1", 443, Proto.Tcp, Direction.Receive, 5));
+        agg.Add(Ev("3.3.3.3", 443, Proto.Tcp, Direction.Receive, 5));
+        var all = agg.Snapshot().ToDictionary(f => f.Remote.ToString());
+        Assert.Equal(5, all["1.1.1.1"].TotalDown);
+        Assert.Equal(105, all["3.3.3.3"].TotalDown);
+    }
 }

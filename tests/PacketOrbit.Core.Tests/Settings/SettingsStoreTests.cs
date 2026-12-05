@@ -29,7 +29,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(new WindowPlacement(10, 20, 1200, 800, true), loaded.Window);
         Assert.Equal(new DateOnly(2026, 12, 1), loaded.GeoUpdated);
         Assert.True(loaded.GeoDeclined);
-        Assert.Equal(1, loaded.SchemaVersion);
+        Assert.Equal(2, loaded.SchemaVersion);
     }
 
     [Fact]
@@ -86,5 +86,33 @@ public sealed class SettingsStoreTests : IDisposable
         store.Save(new AppSettings { OriginId = "tokyo" });
         store.Save(new AppSettings { OriginId = "naha" });
         Assert.Equal("naha", store.Load().OriginId);
+    }
+
+    [Fact]
+    public void 記録の期間と表示を保存して読み込める()
+    {
+        var store = new SettingsStore(PathOf);
+        store.Save(new AppSettings { HistoryDays = 30, View = "flow", AppSort = "count" });
+        var s = store.Load();
+        Assert.Equal((30, "flow", "count"), (s.HistoryDays, s.View, s.AppSort));
+        Assert.Equal(2, s.SchemaVersion);
+    }
+
+    [Fact]
+    public void 版1の設定ファイルは記録7日と地球儀の表示で読む()
+    {
+        File.WriteAllText(PathOf, """{"schemaVersion":1,"originId":"tokyo","theme":"dark"}""");
+        var s = new SettingsStore(PathOf).Load();
+        Assert.Equal((7, "globe", "tokyo", "rate"), (s.HistoryDays, s.View, s.OriginId, s.AppSort));
+    }
+
+    [Theory]
+    [InlineData("""{"historyDays":3,"view":"radar","appSort":"color"}""")]
+    [InlineData("""{"historyDays":"7","view":5,"appSort":1}""")]
+    public void 決まった値以外の記録の期間と表示は既定値にする(string json)
+    {
+        File.WriteAllText(PathOf, json);
+        var s = new SettingsStore(PathOf).Load();
+        Assert.Equal((7, "globe", "rate"), (s.HistoryDays, s.View, s.AppSort));
     }
 }

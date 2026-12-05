@@ -1,119 +1,137 @@
 <!DOCTYPE html>
-<html lang="ja" data-version="__VERSION__" data-theme="dark">
+<html lang="en" data-version="__VERSION__" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>packet-orbit — PC の通信先を、地球儀の光の弧で</title>
-<meta name="description" content="packet-orbit は、Windows の PC がいま世界のどこと通信しているかを、アプリごとの色の光の弧で 3D の地球儀に描くアプリです。通信の情報は PC の外に出しません。">
+<title>packet-orbit — where your PC is talking to, as light on a globe</title>
+<meta name="description" content="packet-orbit is a Windows app that draws where your PC is talking to, live, as glowing arcs on a 3D globe, one color per app. Nothing about your traffic leaves your PC.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:title" content="packet-orbit">
-<meta property="og:description" content="PC の通信先を、地球儀の光の弧で。">
+<meta property="og:description" content="Where your PC is talking to, drawn as light on a globe.">
 <meta property="og:image" content="https://kotaooka.github.io/packet-orbit/assets/app.jpg">
 <meta property="og:type" content="website">
+<link rel="alternate" hreflang="en" href="https://kotaooka.github.io/packet-orbit/">
+<link rel="alternate" hreflang="ja" href="https://kotaooka.github.io/packet-orbit/ja/">
+<link rel="canonical" href="https://kotaooka.github.io/packet-orbit/">
 <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./fonts.css">
 <link rel="stylesheet" href="./site.css">
 <script type="module" src="./site.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">本文へ移動</a>
+<a class="skip" href="#main">Skip to content</a>
 <div class="globe" id="globe" aria-hidden="true"></div>
 <svg class="leader" id="leader" aria-hidden="true"><line id="leaderLine"></line><circle id="leaderDot" r="3.5"></circle></svg>
 
 <header class="nav">
   <a class="logo" href="#top"><img src="./assets/icon.svg" alt="" width="28" height="28">packet-orbit</a>
-  <nav aria-label="ページ内">
-    <a href="#see">見えるもの</a><a href="#privacy">プライバシー</a><a href="#how">しくみ</a><a href="#download">ダウンロード</a>
+  <nav aria-label="On this page">
+    <a href="#see">What you see</a><a href="#more">Features</a><a href="#privacy">Privacy</a><a href="#how">How it works</a><a href="#download">Download</a>
     <a href="https://github.com/kotaooka/packet-orbit">GitHub</a>
+    <a class="lang" href="./ja/" hreflang="ja" lang="ja">日本語</a>
   </nav>
 </header>
 
 <main id="main">
 <section class="hero" id="top" data-step="none">
   <div class="hero-copy">
-    <p class="eyebrow">Windows アプリ ・ 無料 ・ オープンソース</p>
-    <h1>あなたの PC が、<br>いま世界の<em>どこ</em>と<br>話しているか。</h1>
-    <p class="lead">packet-orbit は、アプリごとの通信先を 3D の地球儀に光の弧で描きます。動画を見ているとき、ゲームを落としているとき、何もしていないつもりのとき。データがどこへ飛んでいるのかが、ひと目で分かります。</p>
+    <p class="eyebrow">Windows app · Free · Open source</p>
+    <h1>See <em>where</em> in the world your PC is talking right now.</h1>
+    <p class="lead">packet-orbit draws every app's connections as arcs of light on a 3D globe. While you watch a video, download a game, or think your PC is doing nothing, you can see where your data is going at a glance.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/kotaooka/packet-orbit/releases/latest">Windows 版をダウンロード</a>
-      <a class="btn" href="#how">しくみを見る</a>
+      <a class="btn primary" href="https://github.com/kotaooka/packet-orbit/releases/latest">Download for Windows</a>
+      <a class="btn" href="#how">How it works</a>
     </div>
-    <p class="meta"><span class="ver">v__VERSION__</span> ・ Windows 11 ・ 管理者として実行</p>
+    <p class="meta"><span class="ver">v__VERSION__</span> · Windows 11 · Runs as administrator</p>
   </div>
-  <div class="stats panel" aria-label="デモの通信量">
-    <div><span class="lbl">受信</span><span id="sDown"><b class="num">0</b><span class="unit">B/s</span></span></div>
-    <div><span class="lbl">送信</span><span id="sUp"><b class="num">0</b><span class="unit">B/s</span></span></div>
-    <div><span class="lbl">相手</span><b class="num" id="sCount">0</b></div>
+  <div class="stats panel" aria-label="Demo traffic">
+    <div><span class="lbl">Down</span><span id="sDown"><b class="num">0</b><span class="unit">B/s</span></span></div>
+    <div><span class="lbl">Up</span><span id="sUp"><b class="num">0</b><span class="unit">B/s</span></span></div>
+    <div><span class="lbl">Peers</span><b class="num" id="sCount">0</b></div>
   </div>
-  <p class="try">これはデモのデータで動いている本物の地球儀です。ドラッグで回し、光の弧を押すと詳細が出ます。</p>
+  <p class="try">This is the real globe, running on demo data. Drag to spin it, and click an arc to see the details.</p>
 </section>
 
 <section class="tour" id="see" aria-labelledby="seeTitle">
-  <h2 class="tour-title" id="seeTitle">見えるもの</h2>
+  <h2 class="tour-title" id="seeTitle">What you see</h2>
   <article class="step panel" data-step="color">
     <p class="step-no">01</p>
-    <h3>アプリごとに、色が違う</h3>
-    <p>Chrome は紫、Steam は金、Discord は桃色。どのアプリがどこへつないでいるかを色で見分けます。一覧のアプリを押すと、そのアプリの弧だけが残ります。</p>
+    <h3>Every app has its own color</h3>
+    <p>Chrome is violet, Steam is gold, Discord is pink. Tell at a glance which app is connecting where. Click an app in the list to show only its arcs.</p>
     <ul class="chips"><li class="chip" data-app="chrome">Chrome</li><li class="chip" data-app="steam">Steam</li><li class="chip" data-app="discord">Discord</li><li class="chip" data-app="onedrive">OneDrive</li><li class="chip" data-app="spotify">Spotify</li></ul>
   </article>
   <article class="step panel" data-step="volume">
     <p class="step-no">02</p>
-    <h3>太さと粒の流れが、通信量</h3>
-    <p>たくさん受け取っている相手ほど弧が太く明るくなり、弧の上を流れる光の粒が速くなります。通信が止まると、弧はゆっくり消えていきます。</p>
+    <h3>Thickness and flow show the traffic</h3>
+    <p>The more data a peer sends, the thicker and brighter its arc, and the faster the particles of light flow along it. When the traffic stops, the arc slowly fades away.</p>
   </article>
   <article class="step panel" data-step="detail">
     <p class="step-no">03</p>
-    <h3>弧を押すと、相手が分かる</h3>
-    <p>国と都市、相手の名前（github.com など）、IP アドレス、方式と番号、出発点からの距離、いまの受信と送信の量。気になった通信をその場で確かめられます。</p>
+    <h3>Click an arc to see who it is</h3>
+    <p>The peer's host name (like github.com), country and city, IP address, protocol and port, the current download and upload rates, and which app on your PC is talking. Check any connection that catches your eye, right there.</p>
   </article>
   <div class="card panel" id="card" hidden aria-live="polite"></div>
 </section>
 
 <section class="sheet" id="privacy" aria-labelledby="privTitle">
   <div class="wrap">
-    <h2 id="privTitle" class="reveal">通信の情報は、PC の外に出しません。</h2>
+    <h2 id="privTitle" class="reveal">Nothing about your traffic leaves your PC.</h2>
     <div class="grid3">
-      <article class="point reveal"><h3>調べるのは PC の中だけ</h3><p>相手の国と都市は、PC に取り込んだ位置データの中から探します。どのアドレスと通信したかを、どこかに問い合わせることはありません。</p></article>
-      <article class="point reveal"><h3>外への接続は 1 つだけ</h3><p>packet-orbit 自身が外へつなぐのは、位置データ（約 60 MB）を download.db-ip.com から取り込むときだけです。取り込むかどうかは最初に確かめます。</p></article>
-      <article class="point reveal"><h3>記録を残さない</h3><p>見せるのはいまの通信だけです。履歴をファイルに書き残したり、解析のための情報を送ったりはしません。ソースコードはすべて公開しています。</p></article>
+      <article class="point reveal"><h3>Looked up on your PC</h3><p>Countries and cities come from a location database stored on your PC. packet-orbit never asks any online service about the addresses you talk to.</p></article>
+      <article class="point reveal"><h3>One outside connection</h3><p>The only connection packet-orbit makes itself is to download the location database (about 60 MB) and the network owner database (about 5 MB) from download.db-ip.com. It asks you first.</p></article>
+      <article class="point reveal"><h3>Recordings stay on your PC</h3><p>Its traffic recording is kept only on your PC (7 days by default, or turn it off) and old records are deleted automatically. It sends no analytics. All of the source code is public.</p></article>
     </div>
   </div>
 </section>
 
 <section class="sheet alt" id="how" aria-labelledby="howTitle">
   <div class="wrap">
-    <h2 id="howTitle" class="reveal">しくみ</h2>
+    <h2 id="howTitle" class="reveal">How it works</h2>
     <ol class="flow reveal">
-      <li><span class="n">1</span><h3>Windows の通信の記録</h3><p>Windows が持っている通信の記録のしくみ（ETW）から、どのアプリがどの相手と何バイトやりとりしたかを受け取ります。このために管理者として動かします。</p></li>
-      <li><span class="n">2</span><h3>PC の中の位置データ</h3><p>相手の IP アドレスを、DB-IP の無料の位置データで国と都市に変えます。相手の名前は、Windows が名前を調べたときの記録から拾います。</p></li>
-      <li><span class="n">3</span><h3>地球儀に描く</h3><p>1 秒ごとにアプリと相手ごとの量をまとめ、出発点の都市から相手の場所まで、光の弧を描きます。</p></li>
+      <li><span class="n">1</span><h3>Windows network events</h3><p>It reads Windows' own event tracing (ETW) to learn how many bytes each app exchanged with each peer. That is why it runs as administrator.</p></li>
+      <li><span class="n">2</span><h3>A location database on your PC</h3><p>Each peer's IP address is turned into a country, city, and network owner with DB-IP's free databases. Peer names come from Windows' record of the names it looked up.</p></li>
+      <li><span class="n">3</span><h3>Drawn on the globe</h3><p>Every second it totals the traffic per app and peer, and draws an arc of light from your city to each peer. Every 10 seconds it also saves a summary to the recording on your PC.</p></li>
     </ol>
   </div>
 </section>
 
-<section class="sheet" id="screens" aria-labelledby="shotTitle">
+<section class="sheet" id="more" aria-labelledby="moreTitle">
   <div class="wrap">
-    <h2 id="shotTitle" class="reveal">アプリの画面</h2>
+    <h2 id="moreTitle" class="reveal">More to explore</h2>
+    <div class="grid3">
+      <article class="point reveal"><h3>Three views</h3><p>Switch between the globe, a world map, and a flow diagram (bands from app to country to peer, as wide as their traffic) with the 1, 2, and 3 keys.</p></article>
+      <article class="point reveal"><h3>Replay the past</h3><p>Traffic is recorded on your PC in 10-second steps (7 days by default). Pick a time on the timeline to replay it, and export it as JSON or CSV.</p></article>
+      <article class="point reveal"><h3>Every detail of a connection</h3><p>The host name up top, then the country and city, a 60-second graph, total traffic, who runs the network, and the app's file location and signature.</p></article>
+      <article class="point reveal"><h3>Search and rankings</h3><p>Filter arcs by app, host, IP, country, or network owner (Ctrl+F), rank the busiest peers, countries, and apps, or click a country to list its traffic.</p></article>
+      <article class="point reveal"><h3>Day and night</h3><p>The night side darkens and city lights come on, following the real sun. New peers grow their arc and send out a ripple.</p></article>
+      <article class="point reveal"><h3>Cinema mode</h3><p>Press C and the camera tours your busiest peers, 8 seconds each. Pause the screen with Space, and save it as PNG or the connections as CSV.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="sheet alt" id="screens" aria-labelledby="shotTitle">
+  <div class="wrap">
+    <h2 id="shotTitle" class="reveal">The app</h2>
     <figure class="shot reveal">
-      <video id="demo" data-src="./assets/demo.webm" poster="./assets/app.jpg" preload="none" muted loop playsinline width="1280" height="800" aria-label="packet-orbit の画面の動き"></video>
-      <figcaption>デモのデータで動かした画面。右の一覧はアプリごとの通信量です。</figcaption>
+      <video id="demo" data-src="./assets/demo.webm" poster="./assets/app.jpg" preload="none" muted loop playsinline width="1280" height="800" aria-label="packet-orbit in motion"></video>
+      <figcaption>The app running on demo data. The list on the right shows the traffic per app. The app's screens are in Japanese.</figcaption>
     </figure>
   </div>
 </section>
 
-<section class="sheet alt" id="download" aria-labelledby="dlTitle">
+<section class="sheet" id="download" aria-labelledby="dlTitle">
   <div class="wrap dl">
     <div class="reveal">
-      <h2 id="dlTitle">ダウンロード</h2>
-      <p class="lead">GitHub の Release から zip を落として、展開した中の <code>packet-orbit.exe</code> を開くだけです。インストールは要りません。</p>
-      <a class="btn primary big" href="https://github.com/kotaooka/packet-orbit/releases/latest">最新版（v__VERSION__）を GitHub で開く</a>
+      <h2 id="dlTitle">Download</h2>
+      <p class="lead">Get the zip from the GitHub release, unzip it, and open <code>packet-orbit.exe</code>. Nothing to install.</p>
+      <a class="btn primary big" href="https://github.com/kotaooka/packet-orbit/releases/latest">Get the latest (v__VERSION__) on GitHub</a>
     </div>
     <div class="reqs reveal">
-      <h3>動かす環境</h3>
-      <ul><li>Windows 11（64 ビット）</li><li>管理者として実行できること（起動時に確認が出ます）</li><li>Microsoft Edge WebView2 ランタイム（Windows 11 には入っています）</li></ul>
-      <h3>「Windows によって PC が保護されました」と出たら</h3>
-      <ol><li>「詳細情報」を押す</li><li>アプリ名が packet-orbit.exe であることを確かめて「実行」を押す</li></ol>
-      <p class="note">署名のない個人のアプリなので、この確認が出ます。中身はすべて GitHub で読めます。</p>
+      <h3>Requirements</h3>
+      <ul><li>Windows 11 (64-bit)</li><li>Permission to run as administrator (Windows asks at startup)</li><li>Microsoft Edge WebView2 Runtime (included with Windows 11)</li><li>The app's screens are in Japanese</li></ul>
+      <h3>If you see “Windows protected your PC”</h3>
+      <ol><li>Click “More info”</li><li>Check that the app is packet-orbit.exe, then click “Run anyway”</li></ol>
+      <p class="note">This appears because it is an unsigned app made by an individual. You can read all of its source on GitHub.</p>
     </div>
   </div>
 </section>
@@ -121,8 +139,8 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p class="foot-top"><img src="./assets/icon.svg" alt="" width="22" height="22"> packet-orbit <span class="ver">v__VERSION__</span> ・ <a href="https://github.com/kotaooka/packet-orbit">GitHub</a> ・ MIT License</p>
-    <p class="credits">IP の位置データ：<a href="https://db-ip.com">IP Geolocation by DB-IP</a>（CC BY 4.0）。地球儀の描画：three.js（MIT）。地図の輪郭：Natural Earth / world-atlas（パブリックドメイン・ISC）。d3-geo・topojson-client（ISC）。書体：Zen Kaku Gothic New・Outfit（SIL Open Font License 1.1）。</p>
+    <p class="foot-top"><img src="./assets/icon.svg" alt="" width="22" height="22"> packet-orbit <span class="ver">v__VERSION__</span> · <a href="https://github.com/kotaooka/packet-orbit">GitHub</a> · MIT License</p>
+    <p class="credits">IP location and network owner data: <a href="https://db-ip.com">IP Geolocation by DB-IP</a> (CC BY 4.0). Globe rendering: three.js (MIT). Map outlines: Natural Earth / world-atlas (public domain, ISC). d3-geo, topojson-client (ISC). d3-sankey (BSD-3-Clause). Fonts: Zen Kaku Gothic New, Outfit (SIL Open Font License 1.1).</p>
   </div>
 </footer>
 </body>

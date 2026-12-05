@@ -120,6 +120,140 @@ test('設定でテーマを変えると setTheme が送られ画面に反映さ�
   await page.close();
 });
 
+test('設定に運営元のデータと部品のライセンスを表示する', async () => {
+  const { page } = await open('static');
+  await page.locator('#settingsBtn').click();
+  await page.locator('#settings[open]').waitFor();
+  const text = await page.locator('#settings').innerText();
+  for (const s of ['IP to ASN Lite', 'CC BY 4.0', 'three.js', 'd3-sankey', 'BSD-3-Clause', 'Natural Earth', 'SQLite']) assert.ok(text.includes(s), s);
+  const geo = await page.locator('#geoDlg').evaluate(d => d.textContent);
+  assert.match(geo, /運営元のデータ（約 5 MB）/);
+  const lic = await (await fetch(`${base}licenses.txt`)).text();
+  for (const s of ['d3-sankey 0.12.3', 'd3-array 2.12.1', 'd3-array 3.2.5', 'three 0.187.0', 'Mike Bostock', 'SIL OPEN FONT LICENSE']) assert.ok(lic.includes(s), s);
+  await page.close();
+});
+
+test('カードの見出しは点やハイフンの後ろで折り返し、コピーのボタンは 24px 以上', async () => {
+  const { page } = await open('static', { viewport: { width: 960, height: 600 } });
+  await page.evaluate(() => window.__po.globe.select('chrome.exe|142.250.196.110'));
+  await page.locator('#card.open').waitFor();
+  assert.match(await page.locator('.c-title').innerHTML(), /googlevideo\.<wbr>com/);
+  assert.equal(await page.locator('.c-title').evaluate(e => getComputedStyle(e).wordBreak), 'normal');
+  for (const b of await page.locator('#card .copy').all()) {
+    const r = await b.boundingBox();
+    assert.ok(r.width >= 24 && r.height >= 24, JSON.stringify(r));
+  }
+  await page.close();
+});
+
+test('記録が空で始まっても、記録ができるとタイムラインが出る', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.clock.install();
+  await page.goto(`${base}?demo=live`);
+  await page.waitForFunction(() => window.__po && document.body.classList.contains('ready'));
+  const kept = await page.evaluate(() => { const s = window.__po.source; window.__kept = s.history; s.onHistory({ action: 'clear' }); return window.__kept.length; });
+  assert.ok(kept > 0);
+  await page.waitForFunction(() => document.getElementById('timeline').hidden);
+  await page.evaluate(() => { window.__po.source.history = window.__kept; });
+  await page.clock.fastForward(31000);
+  await page.waitForFunction(() => !document.getElementById('timeline').hidden, null, { timeout: 5000 });
+  await page.close();
+});
+
+test('アプリ一覧はアプリの数が変わっても高さが変わらず、名前・件数・通信量で並べ替えられる', async () => {
+  const { page, errors } = await open('static');
+  const legend = page.locator('#legend');
+  await legend.waitFor();
+  const h0 = (await legend.boundingBox()).height;
+  const names = () => page.locator('#appList .app').evaluateAll(bs => bs.map(b => b.dataset.app));
+  const all = await names();
+  assert.ok(all.length >= 4);
+  await page.evaluate(() => { const s = window.__po.source; window.__all = s.flows; const keep = new Set([...new Set(s.flows.map(f => f.app))].slice(0, 2)); s.flows = s.flows.filter(f => keep.has(f.app)); s.emitSnapshot(); });
+  await page.waitForFunction(() => document.querySelectorAll('#appList .app').length === 2);
+  assert.equal((await legend.boundingBox()).height, h0);
+  await page.evaluate(() => { const s = window.__po.source; s.flows = window.__all; s.emitSnapshot(); });
+  await page.locator('#legend input[name=appSort][value=name]').check({ force: true });
+  const byName = await page.locator('#appList .app .nm').evaluateAll(ns => ns.map(n => n.firstChild.textContent));
+  assert.deepEqual(byName, [...byName].sort((a, b) => a.localeCompare(b, 'ja')));
+  assert.equal(await page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'setAppSort').at(-1)?.sort), 'name');
+  await page.locator('#legend input[name=appSort][value=count]').check({ force: true });
+  const counts = await page.locator('#appList .app small').evaluateAll(ns => ns.map(n => parseInt(n.textContent)));
+  assert.deepEqual(counts, [...counts].sort((a, b) => b - a));
+  assert.equal((await legend.boundingBox()).height, h0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('ランキングの「期間」は記録から期間の合計を出し、期間を変えると出し直す', async () => {
+  const { page, errors } = await open('static');
+  await page.locator('#rankBtn').click();
+  await page.locator('#rankView').waitFor();
+  assert.equal(await page.locator('#rankPeriod').isVisible(), false);
+  await page.locator('input[name=rankMode][value=period]').check({ force: true });
+  await page.locator('#rankPeriod').waitFor();
+  const last = () => page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'history' && m.action === 'totals').at(-1));
+  const m1 = await last();
+  const now = await page.evaluate(() => Date.now());
+  assert.ok(Math.abs(m1.to - now) < 60000 && Math.abs(m1.to - m1.from - 3600000) < 1000, JSON.stringify(m1));
+  await page.waitForFunction(() => document.querySelectorAll('#rankList .rank-row').length > 0);
+  const vals = await page.locator('#rankList .rt').allInnerTexts();
+  assert.ok(vals.every(v => /B$/.test(v.replace(/\s/g, '')) && !v.includes('/s')), vals.join(','));
+  assert.match(await page.locator('#rankRange').innerText(), /〜/);
+  await page.locator('input[name=rankBy][value=app]').check({ force: true });
+  await page.waitForFunction(() => document.querySelector('#rankList .rank-row')?.dataset.kind === 'app');
+  await page.locator('input[name=rankPeriod][value="7d"]').check({ force: true });
+  const m2 = await last();
+  assert.ok(Math.abs(m2.to - m2.from - 7 * 86400000) < 1000, JSON.stringify(m2));
+  await page.locator('input[name=rankMode][value=now]').check({ force: true });
+  assert.equal(await page.locator('#rankPeriod').isVisible(), false);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('アイコンだけのボタンはすべて説明が出て、役割の違うボタンは形も違い、タイムラインに「いま」が 2 つ並ばない', async () => {
+  const { page } = await open('static');
+  await page.locator('#timeline').waitFor();
+  await page.waitForFunction(() => window.__po.tl.bins.length > 0);
+  const icons = await page.locator('button.pill.icon, .views label').evaluateAll(bs => bs.map(b => ({ id: b.id || b.title, title: b.title, svg: b.querySelector('svg')?.innerHTML })));
+  for (const b of icons) assert.ok(b.title, b.id);
+  const svgs = icons.filter(b => b.id !== 'tlPlay' && b.id !== 'pauseBtn').map(b => b.svg);
+  assert.equal(new Set(svgs).size, svgs.length);
+  assert.equal(await page.locator('#tlTime').innerText(), 'いま');
+  assert.notEqual(await page.locator('#tlEnd').innerText(), 'いま');
+  await page.close();
+});
+
+test('記録中の印は画面の右下の行に出て、地球儀の上に重ならない', async () => {
+  const { page } = await open('static');
+  await page.locator('#recTag').waitFor();
+  assert.equal(await page.locator('.foot #recTag').count(), 1);
+  const r = await page.locator('#recTag').boundingBox();
+  assert.ok(r.x > 640 && r.y > 700, JSON.stringify(r));
+  await page.close();
+});
+
+test('記録が短いあいだも、タイムラインの区切りは記録の間隔（10 秒）の倍数にする', async () => {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1000 } });
+  await page.clock.install();
+  await page.goto(`${base}?demo=live`);
+  await page.waitForFunction(() => window.__po && document.body.classList.contains('ready') && !document.getElementById('timeline').hidden);
+  await page.evaluate(() => {
+    const po = window.__po;
+    window.__sent = [];
+    const send = po.source.send.bind(po.source);
+    po.source.send = m => { window.__sent.push(m); return send(m); };
+    const now = Math.floor(Date.now() / 10000) * 10000;
+    po.state.history.first = now - 150000;
+    po.state.history.last = now;
+  });
+  await page.clock.fastForward(31000);
+  const m = await page.evaluate(() => window.__sent.filter(x => x.type === 'history' && x.action === 'timeline').at(-1));
+  assert.ok(m);
+  const size = (m.to - m.from) / m.bins;
+  assert.ok(Number.isInteger(size / 10000) && size >= 10000, JSON.stringify(m));
+  await page.close();
+});
+
 test('最小の窓（960×600）で凡例とカードが重ならない', async () => {
   const { page } = await open('static', { viewport: { width: 960, height: 600 } });
   await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
@@ -155,5 +289,457 @@ test('通信量が変わって弧の太さが変わっても、弧は消えず�
   });
   assert.notEqual(shown.after, shown.before);
   assert.ok(shown.shown > 0.5, JSON.stringify(shown));
+  await page.close();
+});
+
+const visibleArcs = page => page.evaluate(() => [...window.__po.globe.arcs.values()].filter(a => window.__po.globe.visible(a)).map(a => a.id).sort());
+
+test('カードの見出しはホスト名で、その下に国と都市。ホスト名が無ければ IP アドレス、長くてもはみ出さない', async () => {
+  const { page, errors } = await open('static');
+  await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
+  await page.locator('#card.open').waitFor();
+  assert.equal(await page.locator('#card .c-title').innerText(), 'cache4-tyo1.steamcontent.com');
+  assert.match(await page.locator('#card .c-place').innerText(), /日本\s*Osaka/);
+  await page.evaluate(() => window.__po.globe.select('chrome.exe|192.168.1.20'));
+  await page.waitForFunction(() => document.querySelector('#card .c-title')?.textContent === '192.168.1.20');
+  assert.match(await page.locator('#card .c-place').innerText(), /同じネットワーク/);
+  const long = 'a1234567890-b1234567890-c1234567890-d1234567890.example.com';
+  await page.evaluate(h => { const s = window.__po.source; s.flows[3].host = h; s.emitSnapshot(); window.__po.globe.select('steam.exe|23.62.226.17'); }, long);
+  await page.waitForFunction(h => document.querySelector('#card .c-title')?.textContent === h, long);
+  const fit = await page.locator('#card').evaluate(c => c.scrollWidth <= c.clientWidth);
+  assert.ok(fit);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('カードに直近の折れ線・通算の量・つながっている時間・運営元・プロセスの情報が出る', async () => {
+  const { page, errors } = await open('live');
+  await page.evaluate(() => window.__po.globe.select('chrome.exe|142.250.196.110'));
+  await page.locator('#card.open').waitFor();
+  await page.waitForTimeout(3200);
+  const pts = await page.locator('#card .spark path.down').getAttribute('d');
+  assert.ok(pts.split(/[ML]/).filter(Boolean).length >= 3, pts);
+  const text = await page.locator('#card').innerText();
+  assert.match(text, /通算の受信/);
+  assert.match(text, /つながっている時間\s*\d+ 分/);
+  assert.match(text, /AS15169 Google LLC/);
+  await page.waitForFunction(() => /chrome\.exe/.test(document.querySelector('#card .c-path')?.textContent ?? ''));
+  assert.match(await page.locator('#card').innerText(), /Google LLC/);
+  assert.match(await page.locator('#card').innerText(), /11234/);
+  await page.locator('#card .c-reveal').click();
+  assert.deepEqual(await page.evaluate(() => window.__po.source.revealed), ['chrome.exe|142.250.196.110']);
+  assert.ok(await page.evaluate(() => window.__po.source.sent.some(m => m.type === 'procInfo' && m.id === 'chrome.exe|142.250.196.110')));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('署名の無い実行ファイルは「署名なし」と出る', async () => {
+  const { page } = await open('static');
+  await page.evaluate(() => window.__po.globe.select('discord.exe|66.22.231.40'));
+  await page.waitForFunction(() => /署名なし/.test(document.querySelector('#card')?.textContent ?? ''));
+  await page.close();
+});
+
+test('コピーのボタンで IP アドレスがクリップボードに入る', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  const page = await ctx.newPage();
+  await page.goto(`${base}?demo=static`);
+  await page.waitForFunction(() => window.__po && document.body.classList.contains('ready'));
+  await page.evaluate(() => window.__po.globe.ready);
+  await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
+  await page.locator('#card.open').waitFor();
+  await page.locator('#card button[data-copy="ip"]').click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '23.62.226.17');
+  await ctx.close();
+});
+
+test('検索で当てはまる弧だけが残って件数が出て、凡例の絞り込みと同時に効き、Esc で消える', async () => {
+  const { page } = await open('static');
+  await page.keyboard.press('Control+f');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'search');
+  await page.keyboard.type('steam');
+  await page.waitForTimeout(200);
+  assert.deepEqual(await visibleArcs(page), ['steam.exe|23.62.226.17', 'steamwebhelper.exe|23.59.200.146']);
+  assert.match(await page.locator('#searchCount').innerText(), /2 件/);
+  await page.locator('#search').fill('github');
+  await page.locator('#appList button[data-app=chrome]').click();
+  await page.waitForTimeout(200);
+  assert.deepEqual(await visibleArcs(page), ['chrome.exe|20.27.177.113']);
+  await page.locator('#search').fill('ireland');
+  await page.waitForTimeout(200);
+  assert.deepEqual(await visibleArcs(page), []);
+  await page.locator('#search').focus();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#search').inputValue(), '');
+  assert.equal((await visibleArcs(page)).every(id => id.startsWith('chrome.exe')), true);
+  await page.close();
+});
+
+test('凡例のアプリを押すと詳細が開き、相手が量の順に並び、行を押すと詳細カードが開く', async () => {
+  const { page } = await open('static');
+  await page.locator('#appList button[data-app=chrome]').click();
+  await page.locator('#appDetail').waitFor();
+  const ids = await page.locator('#appDetail [data-id]').evaluateAll(els => els.map(e => e.dataset.id));
+  assert.deepEqual(ids, ['chrome.exe|142.250.196.110', 'chrome.exe|104.18.32.47', 'chrome.exe|20.27.177.113', 'chrome.exe|192.168.1.20']);
+  assert.match(await page.locator('#appDetail').innerText(), /4 件/);
+  assert.match(await page.locator('#appDetail').innerText(), /日本/);
+  await page.locator('#appDetail [data-id="chrome.exe|104.18.32.47"]').click();
+  await page.locator('#card.open').waitFor();
+  assert.equal(await page.locator('#card .c-title').innerText(), 'api.example-ai.com');
+  await page.locator('#appList button[data-app=chrome]').click();
+  await page.locator('#appDetail').waitFor({ state: 'hidden' });
+  await page.close();
+});
+
+test('国を押すとその国の一覧が出て、弧の無い国では「ありません」と出て、Esc で閉じる', async () => {
+  const { page } = await open('static');
+  await page.waitForFunction(() => window.__po.countries?.length > 100);
+  const pick = (lat, lon) => page.evaluate(([lat, lon]) => window.__po.globe.listeners.country.forEach(fn => fn({ lat, lon })), [lat, lon]);
+  await pick(36, 138);
+  await page.locator('#countryView').waitFor();
+  const t = await page.locator('#countryView').innerText();
+  assert.match(t, /日本/);
+  assert.equal(await page.locator('#countryView [data-id]').count(), 3);
+  assert.ok(await page.evaluate(() => !!window.__po.globe.highlight));
+  await pick(39, -98);
+  await page.waitForFunction(() => document.querySelectorAll('#countryView [data-id]').length === 3);
+  await pick(-82, 30);
+  await page.waitForFunction(() => /この国との通信はありません/.test(document.querySelector('#countryView')?.textContent ?? ''));
+  await page.keyboard.press('Escape');
+  await page.locator('#countryView').waitFor({ state: 'hidden' });
+  assert.ok(await page.evaluate(() => !window.__po.globe.highlight));
+  await page.close();
+});
+
+test('ランキングは相手・国・アプリの上位を量の順に出し、行を押すと対応するものが開く', async () => {
+  const { page } = await open('static');
+  await page.locator('#rankBtn').click();
+  await page.locator('#rankView').waitFor();
+  const first = () => page.locator('#rankView .rank-row').first().innerText();
+  assert.match(await first(), /googlevideo/);
+  assert.ok(await page.locator('#rankView .rank-row').count() <= 10);
+  await page.locator('#rankView label:has(input[value=country])').click();
+  assert.match(await first(), /日本/);
+  await page.locator('#rankView label:has(input[value=total])').click();
+  await page.locator('#rankView label:has(input[value=app])').click();
+  assert.match(await first(), /Chrome|Steam/);
+  await page.locator('#rankView label:has(input[value=now])').click();
+  assert.match(await first(), /Chrome/);
+  await page.locator('#rankView .rank-row').first().click();
+  await page.locator('#appDetail').waitFor();
+  assert.equal(await page.locator('#rankView').isVisible(), false);
+  await page.locator('#rankBtn').click();
+  await page.locator('#rankView label:has(input[value=peer])').click();
+  await page.locator('#rankView .rank-row').first().click();
+  await page.locator('#card.open').waitFor();
+  assert.match(await page.locator('#card .c-title').innerText(), /googlevideo/);
+  await page.close();
+});
+
+test('一時停止の間は画面が変わらず、再開すると今の状態に戻る', async () => {
+  const { page } = await open('live');
+  await page.waitForTimeout(1200);
+  await page.locator('#stage').focus();
+  await page.keyboard.press(' ');
+  await page.locator('#pausedTag').waitFor();
+  assert.equal(await page.locator('#pauseBtn').getAttribute('aria-pressed'), 'true');
+  const a = await page.locator('#totDown').innerText();
+  await page.waitForTimeout(2200);
+  assert.equal(await page.locator('#totDown').innerText(), a);
+  await page.locator('#pauseBtn').click();
+  await page.locator('#pausedTag').waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1200);
+  assert.notEqual(await page.locator('#totDown').innerText(), a);
+  await page.close();
+});
+
+test('書き出しの CSV と PNG で exportNow が送られ、保存した場所が出る', async () => {
+  const { page } = await open('static');
+  await page.locator('#exportBtn').click();
+  await page.locator('#exportMenu button[data-format=csv]').click();
+  await page.waitForFunction(() => /packet-orbit-.*\.csv/.test(document.querySelector('#notice')?.textContent ?? ''));
+  await page.locator('#exportBtn').click();
+  await page.locator('#exportMenu button[data-format=png]').click();
+  const sent = await page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'exportNow').map(m => m.format));
+  assert.deepEqual(sent, ['csv', 'png']);
+  await page.close();
+});
+
+test('960×600 で上の帯のボタンが重ならずに収まり、パネルとカードも重ならない', async () => {
+  const { page } = await open('static', { viewport: { width: 960, height: 600 } });
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('.bar > *, .bar-end > *')].filter(e => e.offsetParent && !e.classList.contains('bar-end')).map(e => { const r = e.getBoundingClientRect(); return { id: e.id || e.className, l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
+  for (const b of boxes) assert.ok(b.l >= 0 && b.r <= 960, JSON.stringify(b));
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    assert.ok(a.r <= b.l + 0.5 || b.r <= a.l + 0.5 || a.b <= b.t || b.b <= a.t, `${JSON.stringify(a)} ${JSON.stringify(b)}`);
+  }
+  await page.locator('#rankBtn').click();
+  await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
+  await page.locator('#card.open').waitFor();
+  await page.waitForTimeout(400);
+  const [l, c] = await Promise.all([page.locator('#legend').boundingBox(), page.locator('#card').boundingBox()]);
+  assert.ok(c.x + c.width <= l.x || c.y >= l.y + l.height, `legend ${JSON.stringify(l)} card ${JSON.stringify(c)}`);
+  await page.close();
+});
+
+test('1・2・3 と切り替えのボタンで地球儀・地図・流れの図を切り替え、setView が送られ、前回の表示で開く', async () => {
+  const { page, errors } = await open('static');
+  await page.keyboard.press('2');
+  assert.equal(await page.locator('#mapStage').isVisible(), true);
+  assert.equal(await page.locator('#stage').isVisible(), false);
+  await page.locator('label:has(input[name=view][value=flow])').click();
+  assert.equal(await page.locator('#flowStage').isVisible(), true);
+  await page.keyboard.press('1');
+  assert.equal(await page.locator('#stage').isVisible(), true);
+  assert.deepEqual(await page.evaluate(() => window.__po.source.sent.filter(m => m.type === 'setView').map(m => m.view)), ['map', 'flow', 'globe']);
+  await page.evaluate(() => { const s = window.__po.source; s.view = 'map'; s.emitState(); });
+  assert.equal(await page.locator('#mapStage').isVisible(), true);
+  assert.equal(await page.locator('input[name=view][value=map]').isChecked(), true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('地図は地球儀と同じ太さで弧を描き、弧を押すとカード、国を押すと一覧、検索も効く', async () => {
+  const { page, errors } = await open('static');
+  await page.keyboard.press('2');
+  await page.waitForFunction(() => window.__po.countries?.length > 100);
+  await page.waitForTimeout(600);
+  const same = await page.evaluate(() => {
+    const { globe, views } = window.__po;
+    return [...globe.arcs.keys()].every(id => views.map.arcs.get(id)?.level === globe.arcs.get(id).level) && views.map.arcs.size === globe.arcs.size;
+  });
+  assert.ok(same);
+  const p = await page.evaluate(() => {
+    const m = window.__po.views.map;
+    const a = m.arcs.get('discord.exe|66.22.231.40');
+    const q = m.bez(a, 0.7);
+    const r = m.canvas.getBoundingClientRect();
+    return { x: r.left + q[0], y: r.top + q[1] };
+  });
+  await page.mouse.click(p.x, p.y);
+  await page.locator('#card.open').waitFor();
+  assert.equal(await page.locator('#card .c-title').innerText(), 'singapore1234.discord.media');
+  await page.keyboard.press('Escape');
+  const au = await page.evaluate(() => {
+    const m = window.__po.views.map;
+    const q = m.project(134, -25);
+    const r = m.canvas.getBoundingClientRect();
+    return { x: r.left + q[0], y: r.top + q[1] };
+  });
+  await page.mouse.click(au.x, au.y);
+  await page.locator('#countryView').waitFor();
+  assert.match(await page.locator('#countryView').innerText(), /オーストラリア/);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+f');
+  await page.locator('#search').fill('steam');
+  await page.waitForTimeout(300);
+  const vis = await page.evaluate(() => { const m = window.__po.views.map; return [...m.arcs.values()].filter(a => m.visible(a)).map(a => a.id).sort(); });
+  assert.deepEqual(vis, ['steam.exe|23.62.226.17', 'steamwebhelper.exe|23.59.200.146']);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('地図はホイールで 8 倍まで拡大できる', async () => {
+  const { page } = await open('static');
+  await page.keyboard.press('2');
+  await page.mouse.move(640, 400);
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -400);
+  assert.equal(await page.evaluate(() => window.__po.views.map.k), 8);
+  await page.close();
+});
+
+test('流れの図は各列の合計が一致し、箱を押すとアプリの詳細・カードが開き、帯に乗せると量が出る', async () => {
+  const { page, errors } = await open('static');
+  await page.keyboard.press('3');
+  await page.waitForTimeout(300);
+  const sums = await page.evaluate(() => {
+    const ns = [...window.__po.views.flow.nodes.values()].map(r => r.data);
+    const s = k => Math.round(ns.filter(n => n.kind === k || (k === 'peer' && n.kind === 'other')).reduce((a, n) => a + n.value, 0));
+    return [s('app'), s('country'), s('peer')];
+  });
+  assert.ok(sums[0] > 0 && sums[0] === sums[1] && sums[1] === sums[2], JSON.stringify(sums));
+  await page.locator('[data-node="a:steam"] rect').click();
+  await page.locator('#appDetail').waitFor();
+  assert.match(await page.locator('#appDetail').innerText(), /Steam/);
+  await page.locator('[data-node="p:steam.exe|23.62.226.17"] rect').click();
+  await page.locator('#card.open').waitFor();
+  assert.equal(await page.locator('#card .c-title').innerText(), 'cache4-tyo1.steamcontent.com');
+  await page.keyboard.press('Escape');
+  await page.locator('label:has(input[name=flowDir][value=up])').click();
+  await page.waitForTimeout(100);
+  const up = await page.evaluate(() => [...window.__po.views.flow.nodes.values()].filter(r => r.data.kind === 'app').reduce((a, r) => a + r.data.value, 0));
+  assert.ok(up < sums[0]);
+  const box = await page.locator('path.f-link').first().boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
+  await page.waitForTimeout(100);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+const addFlow = page => page.evaluate(() => {
+  const s = window.__po.source;
+  const f = { ...s.flows[0], id: 'chrome.exe|8.8.4.4', ip: '8.8.4.4', host: 'dns.google', lat: 37.4, lon: -122.1, country: 'アメリカ合衆国' };
+  s.flows = [...s.flows, f];
+  s.emitSnapshot();
+});
+
+test('新しい相手が現れると弧が伸びて着いた先に波紋が出て、動きを減らす設定では出ない', async () => {
+  const { page } = await open('static');
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => [...window.__po.globe.arcs.values()].every(a => a.born === -Infinity)), true);
+  await addFlow(page);
+  assert.ok(await page.evaluate(() => window.__po.globe.arcs.get('chrome.exe|8.8.4.4').born > 0));
+  await page.waitForFunction(() => window.__po.globe.ripples.some(r => r.id === 'chrome.exe|8.8.4.4'));
+  await page.close();
+  const { page: still } = await open('static', { reducedMotion: 'reduce' });
+  await still.waitForTimeout(500);
+  await addFlow(still);
+  await still.waitForTimeout(1200);
+  assert.equal(await still.evaluate(() => window.__po.globe.arcs.get('chrome.exe|8.8.4.4').born), -Infinity);
+  assert.equal(await still.evaluate(() => window.__po.globe.ripples.length), 0);
+  await still.close();
+});
+
+test('合計の通信量で大気の光の強さが変わり、夜側は太陽の位置で決まる', async () => {
+  const { page } = await open('static');
+  const [hi, lo] = await page.evaluate(() => {
+    const g = window.__po.globe;
+    const flows = [...g.arcs.values()].map(a => a.flow);
+    g.update(flows); const a = g.pulseTarget;
+    g.update(flows.map(f => ({ ...f, down: 10, up: 0 }))); const b = g.pulseTarget;
+    return [a, b];
+  });
+  assert.ok(hi > lo + 0.3, `${hi} ${lo}`);
+  const sun = await page.evaluate(() => { const g = window.__po.globe; g.setSunTime(new Date('2026-06-21T03:00:00Z')); return [g.sun, window.__po.views.map.sun]; });
+  assert.ok(Math.abs(sun[0].lon - 135.4) < 1.5);
+  assert.ok(sun[1]);
+  await page.close();
+});
+
+test('シネマモードは C で始まり上位の相手から順に巡り、操作すると止まる', async () => {
+  const { page } = await open('static');
+  await page.keyboard.press('2');
+  await page.keyboard.press('c');
+  assert.equal(await page.locator('#stage').isVisible(), true);
+  await page.locator('#cine').waitFor();
+  assert.match(await page.locator('#cine').innerText(), /cache4-tyo1\.steamcontent\.com|singapore1234/);
+  assert.equal(await page.locator('#cineBtn').getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.evaluate(() => !!window.__po.globe.fly));
+  await page.evaluate(() => { const c = window.__po.cinema; clearTimeout(c.timer); c.ms = 300; c.timer = setTimeout(() => {}, 0); });
+  await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
+  const second = await page.evaluate(() => { const c = window.__po.cinema; return c.order[1]; });
+  assert.ok(second);
+  await page.mouse.move(640, 400);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.locator('#cine').waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => window.__po.cinema.on), false);
+  await page.close();
+});
+
+test('タイムラインを押すとその時刻の通信が出て、再生・速さ・いまに戻るが効き、記録中の印が出る', async () => {
+  const { page, errors } = await open('static');
+  await page.locator('#timeline').waitFor();
+  assert.equal(await page.locator('#recTag').isVisible(), true);
+  await page.waitForFunction(() => window.__po.tl.bins.length > 0);
+  const box = await page.locator('#tlTrack').boundingBox();
+  const t = await page.evaluate(() => Date.now() - 55 * 60000);
+  const x = await page.evaluate(t => { const { tl } = window.__po; return (t - tl.from) / (tl.to - tl.from); }, t);
+  await page.mouse.click(box.x + box.width * x, box.y + box.height / 2);
+  await page.locator('#replayTag').waitFor();
+  await page.locator('#tlNow').waitFor();
+  await page.waitForFunction(() => window.__po.state.flows.find(f => f.app === 'steam')?.down > 5e6);
+  const legend = await page.locator('#appList button[data-app=steam] .rt').innerText();
+  assert.match(legend, /MB\/s/);
+  assert.ok(await page.evaluate(() => window.__po.source.sent.some(m => m.type === 'history' && m.action === 'at')));
+  await page.evaluate(() => window.__po.globe.select('steam.exe|23.62.226.17'));
+  await page.locator('#card.open').waitFor();
+  await page.waitForFunction(() => (window.__po.replay.series.get('steam.exe|23.62.226.17') ?? []).length >= 50);
+  assert.match(await page.locator('#card').innerText(), /までの 10 分/);
+  assert.equal(await page.locator('#card .c-totals').isVisible(), false);
+  await page.keyboard.press('Escape');
+  await page.locator('label:has(input[name=speed][value="600"])').click();
+  const t0 = await page.evaluate(() => window.__po.replay.t);
+  await page.locator('#tlPlay').click();
+  await page.waitForTimeout(800);
+  const t1 = await page.evaluate(() => window.__po.replay.t);
+  assert.ok(t1 - t0 >= 300000, `${t1 - t0}`);
+  await page.locator('#tlNow').click();
+  await page.locator('#replayTag').waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => window.__po.replay.on), false);
+  assert.ok(await page.evaluate(() => window.__po.state.flows.find(f => f.app === 'steam').down < 5e6));
+  for (const [key, check] of [['2', 'map'], ['3', 'flow']]) {
+    await page.keyboard.press(key);
+    await page.mouse.click(box.x + box.width * x, box.y + box.height / 2);
+    await page.waitForFunction(k => {
+      const v = window.__po.views[k];
+      const f = k === 'map' ? v.arcs.get('steam.exe|23.62.226.17')?.flow : v.flows.find(z => z.id === 'steam.exe|23.62.226.17');
+      return window.__po.replay.on && f?.down > 5e6;
+    }, check);
+    await page.locator('#tlNow').click();
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('記録の書き出しで期間と形式が送られ、選んだ範囲も使え、読み込むとファイル名が出て閉じると戻る', async () => {
+  const { page } = await open('static');
+  await page.locator('#timeline').waitFor();
+  await page.waitForFunction(() => window.__po.tl.bins.length > 0);
+  await page.locator('#tlMenu').click();
+  await page.locator('#histDlg[open]').waitFor();
+  assert.equal(await page.locator('#histRangeSel').isDisabled(), true);
+  await page.locator('label:has(input[name=histRange][value=all])').click();
+  await page.locator('label:has(input[name=histFormat][value=csv])').click();
+  await page.locator('#histExport').click();
+  const ex = await page.evaluate(() => window.__po.source.sent.find(m => m.type === 'history' && m.action === 'export'));
+  const h = await page.evaluate(() => window.__po.state.history);
+  assert.equal(ex.format, 'csv');
+  assert.equal(ex.from, h.first);
+  await page.waitForFunction(() => /packet-orbit-history-.*\.csv/.test(document.querySelector('#notice')?.textContent ?? ''));
+  const box = await page.locator('#tlTrack').boundingBox();
+  await page.keyboard.down('Shift');
+  await page.mouse.move(box.x + box.width * 0.2, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + 10, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  assert.ok(await page.evaluate(() => !!window.__po.tl.sel));
+  await page.locator('#tlMenu').click();
+  await page.locator('label:has(input[name=histRange][value=sel])').click();
+  await page.locator('label:has(input[name=histFormat][value=json])').click();
+  await page.locator('#histExport').click();
+  const sel = await page.evaluate(() => { const s = window.__po.source.sent.filter(m => m.type === 'history' && m.action === 'export').at(-1); return [s.format, s.to - s.from, window.__po.tl.sel]; });
+  assert.equal(sel[0], 'json');
+  assert.ok(Math.abs(sel[1] - (sel[2][1] - sel[2][0])) <= 2);
+  await page.locator('#tlMenu').click();
+  await page.locator('#histImport').click();
+  await page.locator('#fileTag').waitFor();
+  assert.match(await page.locator('#fileTag').innerText(), /packet-orbit-history-demo\.json/);
+  await page.locator('#replayTag').waitFor();
+  assert.equal(await page.locator('#recTag').isVisible(), false);
+  await page.locator('#fileClose').click();
+  await page.locator('#fileTag').waitFor({ state: 'hidden' });
+  await page.locator('#replayTag').waitFor({ state: 'hidden' });
+  await page.close();
+});
+
+test('設定で記録の期間を選ぶと setHistory が送られ、すべて消すは 2 回押すと消える', async () => {
+  const { page } = await open('static');
+  await page.locator('#settingsBtn').click();
+  await page.locator('#settings[open]').waitFor();
+  assert.equal(await page.locator('input[name=histDays][value="7"]').isChecked(), true);
+  assert.match(await page.locator('#histSize').innerText(), /保存している記録：\d/);
+  await page.locator('label:has(input[name=histDays][value="1"])').click();
+  assert.ok(await page.evaluate(() => window.__po.source.sent.some(m => m.type === 'setHistory' && m.days === 1)));
+  await page.locator('label:has(input[name=histDays][value="0"])').click();
+  await page.locator('#recTag').waitFor({ state: 'hidden' });
+  await page.locator('#histClear').click();
+  assert.equal(await page.evaluate(() => window.__po.source.sent.some(m => m.action === 'clear')), false);
+  await page.locator('#histClear').click();
+  assert.equal(await page.evaluate(() => window.__po.source.sent.some(m => m.action === 'clear')), true);
+  await page.locator('#timeline').waitFor({ state: 'hidden' });
   await page.close();
 });

@@ -11,6 +11,10 @@
 </head>
 <body>
 <div class="stage" id="stage" tabindex="0" aria-label="通信先の地球儀。矢印キーで回せます"></div>
+<div class="stage" id="mapStage" tabindex="0" hidden aria-label="通信先の世界地図。ドラッグで動かし、ホイールで拡大できます"></div>
+<div class="stage" id="flowStage" tabindex="0" hidden aria-label="アプリから国、相手への通信の流れ">
+  <div class="seg sm flow-dir" role="radiogroup" aria-label="流れの向き"><label><input type="radio" name="flowDir" value="down" checked><span>受信</span></label><label><input type="radio" name="flowDir" value="up"><span>送信</span></label></div>
+</div>
 <svg class="leader" id="leader" aria-hidden="true"><line id="leaderLine"></line><circle id="leaderDot" r="3.5"></circle></svg>
 
 <header class="bar">
@@ -21,18 +25,95 @@
     <div class="tot"><span class="lbl">相手</span><b class="num" id="totCount">0</b></div>
   </div>
   <div class="bar-end">
+    <div class="seg views" role="radiogroup" aria-label="表示の切り替え">
+      <label title="地球儀（1）"><input type="radio" name="view" value="globe" checked aria-label="地球儀"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.6 2.5 13.4 0 16M12 4c-2.5 2.6-2.5 13.4 0 16"/></svg></span></label>
+      <label title="地図（2）"><input type="radio" name="view" value="map" aria-label="地図"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></svg></span></label>
+      <label title="流れの図（3）"><input type="radio" name="view" value="flow" aria-label="流れの図"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14M20 4v6M20 14v6"/><path d="M4 8c8 0 8-1 16-1M4 16c8 0 8 1 16 1"/></svg></span></label>
+    </div>
+    <div class="search" id="searchBox">
+      <button type="button" class="pill icon" id="searchBtn" aria-label="検索（Ctrl＋F）" title="検索（Ctrl＋F）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
+        <input type="search" id="search" placeholder="アプリ・相手・国で探す" aria-label="通信を探す" autocomplete="off" spellcheck="false">
+        <span class="search-count num" id="searchCount" aria-live="polite"></span>
+      </div>
+    </div>
+    <button type="button" class="pill icon" id="rankBtn" aria-label="ランキング" aria-pressed="false" title="ランキング"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16"/><path d="M5 7h13M5 12h9M5 17h5"/></svg></button>
+    <button type="button" class="pill icon" id="cineBtn" aria-label="シネマモード（C）" aria-pressed="false" title="シネマモード：弧を 1 本ずつ自動でめぐる（C）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9v6l5-3z"/></svg></button>
+    <button type="button" class="pill icon" id="pauseBtn" aria-label="一時停止（Space）" aria-pressed="false" title="一時停止（Space）"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M9 6v12M15 6v12"/><path class="i-play" d="M8 5.5v13l10.5-6.5z"/></svg></button>
+    <div class="menu-wrap">
+      <button type="button" class="pill icon" id="exportBtn" aria-label="書き出し" aria-haspopup="menu" aria-expanded="false" title="いまの一覧と画面の書き出し"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
+      <div class="menu panel" id="exportMenu" role="menu" hidden>
+        <button type="button" role="menuitem" data-format="csv">いまの一覧を CSV で保存<small>Excel で開けます</small></button>
+        <button type="button" role="menuitem" data-format="png">いまの画面を PNG で保存</button>
+      </div>
+    </div>
     <button type="button" class="pill" id="originBtn" title="出発点を変える"><span class="lbl">出発点</span><span id="originName">未設定</span></button>
-    <button type="button" class="pill icon" id="settingsBtn" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"/></svg></button>
+    <button type="button" class="pill icon" id="settingsBtn" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10.3 3.5h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.9L4.2 8.9l1.7-2.9 2.3.8 1.6-.9z"/></svg></button>
   </div>
 </header>
 
+<div class="tags" aria-live="polite">
+  <span class="tag" id="pausedTag" hidden>一時停止中</span>
+  <span class="tag" id="replayTag" hidden>再生中 <b class="num" id="replayTime"></b></span>
+  <span class="tag file" id="fileTag" hidden>読み込んだ記録：<span id="fileName"></span><button type="button" id="fileClose">閉じる</button></span>
+</div>
+
 <aside class="legend panel" id="legend" hidden>
-  <h2>アプリ</h2>
-  <ul id="appList"></ul>
-  <p class="hint" id="legendNote"></p>
+  <div class="view" id="legendView">
+    <div class="side-head"><h2>アプリ</h2>
+      <div class="seg xs" role="radiogroup" aria-label="アプリの並べ方">
+        <label title="通信量の多い順"><input type="radio" name="appSort" value="rate" checked><span>通信量</span></label>
+        <label title="名前の順"><input type="radio" name="appSort" value="name"><span>名前</span></label>
+        <label title="接続の多い順"><input type="radio" name="appSort" value="count"><span>件数</span></label>
+      </div>
+    </div>
+    <ul id="appList"></ul>
+    <section class="detail" id="appDetail" hidden></section>
+    <p class="hint" id="legendNote"></p>
+  </div>
+  <div class="view" id="rankView" hidden>
+    <div class="side-head"><h2>ランキング</h2><button type="button" class="c-close" data-close>閉じる</button></div>
+    <div class="seg sm" role="radiogroup" aria-label="種類">
+      <label><input type="radio" name="rankBy" value="peer" checked><span>相手</span></label>
+      <label><input type="radio" name="rankBy" value="country"><span>国</span></label>
+      <label><input type="radio" name="rankBy" value="app"><span>アプリ</span></label>
+    </div>
+    <div class="seg sm" role="radiogroup" aria-label="並べ方">
+      <label title="いまの 1 秒あたりの量"><input type="radio" name="rankMode" value="now" checked><span>いまの量</span></label>
+      <label title="アプリを起動してからの合計"><input type="radio" name="rankMode" value="total"><span>通算の量</span></label>
+      <label title="記録から、決めた期間の合計を出します"><input type="radio" name="rankMode" value="period"><span>期間</span></label>
+    </div>
+    <div class="seg sm" role="radiogroup" aria-label="期間" id="rankPeriod" hidden>
+      <label><input type="radio" name="rankPeriod" value="1h" checked><span>1 時間</span></label>
+      <label><input type="radio" name="rankPeriod" value="today"><span>今日</span></label>
+      <label><input type="radio" name="rankPeriod" value="7d"><span>7 日</span></label>
+      <label><input type="radio" name="rankPeriod" value="30d"><span>30 日</span></label>
+    </div>
+    <p class="rank-range" id="rankRange" hidden></p>
+    <ol class="rank" id="rankList"></ol>
+  </div>
+  <div class="view" id="countryView" hidden></div>
 </aside>
 
 <section class="card panel" id="card" hidden aria-live="polite"></section>
+
+<section class="timeline panel" id="timeline" hidden aria-label="記録のタイムライン">
+  <button type="button" class="pill icon" id="tlPlay" aria-label="再生" aria-pressed="false" title="再生と停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l10.5-6.5z"/><path class="i-pause" d="M9 6v12M15 6v12"/></svg></button>
+  <div class="seg sm tl-speed" role="radiogroup" aria-label="再生の速さ">
+    <label><input type="radio" name="speed" value="1"><span>1×</span></label>
+    <label><input type="radio" name="speed" value="10"><span>10×</span></label>
+    <label><input type="radio" name="speed" value="60" checked><span>60×</span></label>
+    <label><input type="radio" name="speed" value="600"><span>600×</span></label>
+  </div>
+  <div class="tl-track" id="tlTrack" tabindex="0" role="slider" aria-label="再生する時刻" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+    <canvas id="tlCanvas"></canvas>
+    <span class="tl-edge num" id="tlStart"></span><span class="tl-edge end num" id="tlEnd"></span>
+  </div>
+  <span class="tl-time num" id="tlTime">いま</span>
+  <button type="button" class="btn" id="tlNow" hidden>いまに戻る</button>
+  <button type="button" class="pill icon" id="tlMenu" aria-label="記録の書き出しと読み込み" title="記録の書き出しと読み込み"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v3.5H8M12 8v4.2l2.8 1.8"/></svg></button>
+</section>
 
 <div class="empty" id="empty" hidden>
   <p class="empty-title">今は通信がありません</p>
@@ -40,8 +121,11 @@
 </div>
 
 <div class="toast panel" id="toast" hidden role="status"></div>
+<div class="toast panel notice" id="notice" hidden role="status"></div>
+<aside class="cine panel" id="cine" hidden aria-live="polite"></aside>
 
 <footer class="foot">
+  <span class="rec" id="recTag" hidden><i aria-hidden="true"></i>記録中</span>
   <span>位置データ <a href="https://db-ip.com" data-external>DB-IP</a>（CC BY 4.0）</span>
   <span id="ver">v0.0.0</span>
   <a id="repo" href="https://github.com/kotaooka/packet-orbit" data-external>GitHub</a>
@@ -57,7 +141,7 @@
 
 <dialog class="dlg panel" id="geoDlg" aria-labelledby="geoTitle">
   <h2 id="geoTitle">位置データを取り込みますか？</h2>
-  <p class="dlg-lead">通信相手の国と都市を調べるため、DB-IP の無料の位置データ（約 60 MB）を download.db-ip.com から取り込みます。調べるのはこの PC の中だけで、通信の記録をどこかに送ることはありません。</p>
+  <p class="dlg-lead">通信相手の国と都市、運営元を調べるため、DB-IP の無料の位置データ（約 60 MB）と運営元のデータ（約 5 MB）を download.db-ip.com から取り込みます。調べるのはこの PC の中だけで、通信の記録をどこかに送ることはありません。</p>
   <p class="dlg-lead">取り込まない場合、弧は描かれず、相手の一覧だけが表示されます。あとから設定で取り込めます。</p>
   <div class="dlg-actions"><button type="button" class="btn" id="geoNo">今はしない</button><button type="button" class="btn primary" id="geoYes">取り込む</button></div>
 </dialog>
@@ -79,9 +163,59 @@
   <section class="set-row">
     <h3>位置データ</h3>
     <div class="set-line"><span id="geoStatus"></span><button type="button" class="btn" id="geoBtn">取り込む</button></div>
-    <p class="set-note">IP アドレスの位置データは <a href="https://db-ip.com" data-external>DB-IP.com</a> の IP Geolocation Lite（CC BY 4.0）を使っています。月に一度、新しい版を取り込みます。位置はおおよそで、大手のサービスは実際とは違う国に表示されることがあります。</p>
+    <p class="set-note">IP アドレスの位置データと運営元のデータは、<a href="https://db-ip.com" data-external>DB-IP.com</a> の IP to City Lite と IP to ASN Lite（CC BY 4.0）を使っています。月に一度、新しい版を取り込みます。位置はおおよそで、大手のサービスは実際とは違う国に表示されることがあります。</p>
+  </section>
+  <section class="set-row">
+    <h3>通信の記録</h3>
+    <div class="seg" role="radiogroup" aria-label="記録を残す期間">
+      <label><input type="radio" name="histDays" value="0"><span>記録しない</span></label>
+      <label><input type="radio" name="histDays" value="1"><span>1 日</span></label>
+      <label><input type="radio" name="histDays" value="7"><span>7 日</span></label>
+      <label><input type="radio" name="histDays" value="30"><span>30 日</span></label>
+    </div>
+    <div class="set-line" style="margin-top:10px"><span id="histSize"></span><button type="button" class="btn" id="histClear">記録をすべて消す</button></div>
+    <p class="set-note">通信の相手と量を 10 秒ごとにまとめて、この PC の中にだけ保存します。期間を過ぎた記録は自動で消えます。</p>
+  </section>
+  <section class="set-row">
+    <h3>使っている部品</h3>
+    <ul class="set-note lic">
+      <li>three.js（MIT）</li>
+      <li>地図の輪郭：Natural Earth（パブリックドメイン）、world-atlas（ISC）</li>
+      <li>d3-geo・topojson-client・d3-array 3・internmap（ISC）</li>
+      <li>d3-sankey・d3-shape・d3-path・d3-array 2（BSD-3-Clause）Copyright Mike Bostock</li>
+      <li>書体：Zen Kaku Gothic New・Outfit（SIL Open Font License 1.1）</li>
+      <li>Microsoft.Diagnostics.Tracing.TraceEvent・Microsoft.Data.Sqlite（MIT）、Microsoft.Web.WebView2（Microsoft のライセンス）、MaxMind.Db・SQLitePCLRaw（Apache 2.0）、SQLite（パブリックドメイン）</li>
+    </ul>
+    <p class="set-note">ライセンスの全文は、アプリのフォルダーの wwwroot\licenses.txt にあります。</p>
   </section>
   <div class="dlg-actions"><button type="button" class="btn primary" id="settingsClose">閉じる</button></div>
+</dialog>
+
+<dialog class="dlg panel" id="histDlg" aria-labelledby="histTitle">
+  <h2 id="histTitle">記録の書き出しと読み込み</h2>
+  <section class="set-row">
+    <h3>書き出す期間</h3>
+    <div class="seg" role="radiogroup" aria-label="書き出す期間">
+      <label><input type="radio" name="histRange" value="hour" checked><span>直近 1 時間</span></label>
+      <label><input type="radio" name="histRange" value="today"><span>今日</span></label>
+      <label><input type="radio" name="histRange" value="all"><span>すべて</span></label>
+      <label><input type="radio" name="histRange" value="sel" id="histRangeSel"><span>選んだ範囲</span></label>
+    </div>
+    <p class="set-note" id="histRangeNote">Shift キーを押しながらタイムラインをドラッグすると、範囲を選べます。</p>
+  </section>
+  <section class="set-row">
+    <h3>形式</h3>
+    <div class="seg" role="radiogroup" aria-label="形式">
+      <label><input type="radio" name="histFormat" value="json" checked><span>JSON（読み込んで再生できる）</span></label>
+      <label><input type="radio" name="histFormat" value="csv"><span>CSV（Excel で開ける）</span></label>
+    </div>
+    <div class="dlg-actions"><button type="button" class="btn primary" id="histExport">書き出す</button></div>
+  </section>
+  <section class="set-row">
+    <h3>読み込み</h3>
+    <div class="set-line"><span class="set-note" style="margin:0">書き出した JSON を読み込んで再生します。手元の記録には混ぜません。</span><button type="button" class="btn" id="histImport">読み込む</button></div>
+  </section>
+  <div class="dlg-actions"><button type="button" class="btn" id="histClose">閉じる</button></div>
 </dialog>
 
 <div class="fatal" id="fatal" hidden role="alert">

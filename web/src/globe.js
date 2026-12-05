@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { feature } from 'topojson-client';
 import { geoEquirectangular, geoPath, geoGraticule10 } from 'd3-geo';
 import { colorFor } from './palette.js';
+import { subsolar, nightShapes, isNight, CITY_LIGHTS } from './sun.js';
 
 const D = Math.PI / 180;
 const FADE_AFTER = 10;
@@ -16,11 +17,11 @@ export function ll2v(lat, lon, r = 1) {
 const THEMES = {
   dark: {
     sea: ['#191A4C', '#121238'], landGlow: 'rgba(124,140,255,.25)', land: '#2F3170', coast: 'rgba(170,176,255,.55)', grat: 'rgba(170,176,255,.08)',
-    atmosphere: '#8E9BFF', atmoK: 0.75, ambient: 0.9, key: 1.6, origin: '#FFFFFF', additive: true, glow: 0.14,
+    atmosphere: '#8E9BFF', atmoK: 0.75, ambient: 0.9, key: 1.6, origin: '#FFFFFF', additive: true, glow: 0.14, night: ['rgba(3,2,20,.16)', 'rgba(3,2,20,.2)', 'rgba(3,2,20,.22)'], light: 'rgba(255,236,170,1)', lightMid: 'rgba(255,214,120,.45)', hiFill: 'rgba(124,140,255,.35)', hiLine: '#C9CFFF',
   },
   light: {
     sea: ['#E4E0F8', '#F4F2FD'], landGlow: 'rgba(138,124,255,.18)', land: '#CDC6EE', coast: 'rgba(110,96,220,.5)', grat: 'rgba(90,76,200,.08)',
-    atmosphere: '#8A7CFF', atmoK: 0.55, ambient: 1.6, key: 1.1, origin: '#2A2370', additive: false, glow: 0.1,
+    atmosphere: '#8A7CFF', atmoK: 0.55, ambient: 1.6, key: 1.1, origin: '#2A2370', additive: false, glow: 0.1, night: ['rgba(40,30,110,.05)', 'rgba(40,30,110,.07)', 'rgba(40,30,110,.08)'], light: 'rgba(255,190,90,1)', lightMid: 'rgba(255,170,60,.4)', hiFill: 'rgba(138,124,255,.3)', hiLine: '#5B4BE0',
   },
 };
 
@@ -34,7 +35,13 @@ function dotTexture() {
 }
 
 export class Globe {
-  constructor(container, { theme = 'dark', reducedMotion = false, landUrl = './land.json', viewOffsetX = 0.12, interactive = true, zoom = true } = {}) {
+  constructor(container, { theme = 'dark', reducedMotion = false, landUrl = './land.json', viewOffsetX = 0.12, interactive = true, zoom = true, daylight = false, effects = false } = {}) {
+    this.daylight = daylight;
+    this.effects = effects;
+    this.ripples = [];
+    this.seenIds = new Set();
+    this.pulse = 0;
+    this.pulseTarget = 0;
     this.el = container;
     this.theme = theme;
     this.reducedMotion = reducedMotion;
@@ -43,7 +50,7 @@ export class Globe {
     this.filter = null;
     this.selected = null;
     this.origin = null;
-    this.listeners = { select: [] };
+    this.listeners = { select: [], country: [] };
     this.dot = dotTexture();
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -54,6 +61,7 @@ export class Globe {
     this.scene.add(this.camera);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 2.2, maxDistance: 8, rotateSpeed: 0.5 });
+    this.controls.addEventListener('start', () => { this.fly = null; });
     this.controls.enabled = interactive;
     this.controls.enableZoom = zoom;
     this.group = new THREE.Group();
@@ -65,7 +73,9 @@ export class Globe {
     this.keyLight.position.set(-3, 2, 4);
     this.camera.add(this.keyLight);
     this.scene.add(this.ambient);
+    this.sun = daylight ? subsolar() : null;
     this.ready = this.loadLand(landUrl).then(() => { this.buildEarth(); this.applyTheme(); });
+    if (daylight) setInterval(() => this.setSunTime(new Date()), 60000);
     this.raycaster = new THREE.Raycaster();
     this.clock = new THREE.Clock();
     this.tmp = new THREE.Vector3();
@@ -110,6 +120,21 @@ export class Globe {
     ctx.beginPath(); path(this.land); ctx.fillStyle = t.land; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = t.coast; ctx.stroke();
     ctx.beginPath(); path(geoGraticule10()); ctx.lineWidth = 1.2; ctx.strokeStyle = t.grat; ctx.stroke();
+    if (this.sun) {
+      nightShapes(this.sun).forEach((c, i) => { ctx.beginPath(); path(c); ctx.fillStyle = t.night[i]; ctx.fill(); });
+      for (const [lat, lon] of CITY_LIGHTS) {
+        if (!isNight(this.sun, lat, lon)) continue;
+        const x = (lon + 180) / 360 * W, y = (90 - lat) / 180 * H;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 14);
+        g.addColorStop(0, t.light); g.addColorStop(0.25, t.lightMid); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(x - 14, y - 14, 28, 28);
+      }
+    }
+    if (this.highlight) {
+      ctx.save(); ctx.beginPath(); path(this.highlight); ctx.fillStyle = t.hiFill; ctx.fill();
+      ctx.filter = 'blur(6px)'; ctx.lineWidth = 10; ctx.strokeStyle = t.hiLine; ctx.stroke();
+      ctx.filter = 'none'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+    }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
@@ -131,6 +156,7 @@ export class Globe {
     this.keyLight.intensity = t.key;
     this.atmoMat.uniforms.c.value.set(t.atmosphere);
     this.atmoMat.uniforms.k.value = t.atmoK;
+    this.atmoBase = t.atmoK;
     this.atmoMat.blending = t.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
     this.atmoMat.needsUpdate = true;
     for (const arc of this.arcs.values()) this.disposeArc(arc);
@@ -159,6 +185,19 @@ export class Globe {
     const dist = this.camera.position.length();
     this.camera.position.copy(ll2v(lat, lon, dist));
     this.controls.update();
+  }
+
+  flyTo(dir, { dist = this.camera.position.length(), instant = false, dur = 2.2 } = {}) {
+    const to = dir.clone().normalize().multiplyScalar(dist);
+    if (instant) { this.fly = null; this.camera.position.copy(to); this.controls.update(); return; }
+    this.fly = { from: this.camera.position.clone(), to, t0: this.clock.elapsedTime, dur };
+  }
+
+  flyToArc(id, opts) {
+    const arc = this.arcs.get(id);
+    if (!arc) return false;
+    this.flyTo(arc.mid.clone().applyMatrix4(this.group.matrixWorld), opts);
+    return true;
   }
 
   buildOrigin() {
@@ -196,6 +235,11 @@ export class Globe {
       if (!arc) {
         arc = local ? this.buildLocal(f, localIndex, level, t) : this.buildArc(f, level, t);
         arc.shown = prevShown;
+        const fresh = !this.seenIds.has(f.id);
+        if (this.seenIds.size > 5000) this.seenIds.clear();
+        this.seenIds.add(f.id);
+        arc.born = !fresh || prevShown > 0 || !this.primed || this.reducedMotion || !this.effects ? -Infinity : this.clock.elapsedTime;
+        arc.rippled = arc.born === -Infinity;
         this.arcs.set(f.id, arc);
       }
       if (local) localIndex++;
@@ -207,6 +251,28 @@ export class Globe {
       if (!seen.has(id)) { this.disposeArc(arc); this.arcs.delete(id); }
     }
     if (this.selected && !this.arcs.has(this.selected)) this.emitSelect(null);
+    if (this.origin && this.earth) this.primed = true;
+    this.pulseTarget = Math.min(1, Math.log10(1 + flows.reduce((a, f) => a + f.down + f.up, 0)) / 7.5);
+  }
+
+  setSunTime(date) {
+    if (!this.daylight) return;
+    this.sun = subsolar(date);
+    this.ready.then(() => {
+      this.earthMat.map?.dispose();
+      this.earthMat.map = this.paintTexture(THEMES[this.theme]);
+      this.earthMat.needsUpdate = true;
+    });
+  }
+
+  addRipple(arc) {
+    if (!this.visible(arc)) return;
+    const f = arc.flow;
+    const p = ll2v(f.lat, f.lon, 1.004);
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.008, 0.012, 48), new THREE.MeshBasicMaterial({ color: arc.color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    m.position.copy(p); m.lookAt(p.clone().multiplyScalar(2));
+    this.arcGroup.add(m);
+    this.ripples.push({ mesh: m, t0: this.clock.elapsedTime, id: arc.id });
   }
 
   angleTo(f) {
@@ -264,19 +330,35 @@ export class Globe {
     arc.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   }
 
-  setFilter(app) {
-    this.filter = app;
-    if (this.selected && app && this.arcs.get(this.selected)?.flow.app !== app) this.emitSelect(null);
+  setFilter(pred) {
+    this.filter = typeof pred === 'function' ? pred : typeof pred === 'string' ? (f => f.app === pred) : null;
+    const sel = this.selected && this.arcs.get(this.selected);
+    if (sel && this.filter && !this.filter(sel.flow)) this.emitSelect(null);
   }
 
-  select(id) { this.emitSelect(id && this.arcs.has(id) ? id : null); }
+  highlightCountry(country) {
+    this.highlight = country || null;
+    this.ready.then(() => {
+      this.earthMat.map?.dispose();
+      this.earthMat.map = this.paintTexture(THEMES[this.theme]);
+      this.earthMat.needsUpdate = true;
+    });
+  }
+
+  select(id, { silent = false } = {}) {
+    const next = id && this.arcs.has(id) ? id : null;
+    if (silent) { this.selected = next; return; }
+    this.emitSelect(next);
+  }
+
+  setActive(v) { this.active = v; if (v) this.resize(); }
 
   emitSelect(id) {
     this.selected = id;
     for (const fn of this.listeners.select) fn(id ? this.arcs.get(id).flow : null);
   }
 
-  visible(arc) { return !this.filter || arc.flow.app === this.filter; }
+  visible(arc) { return !this.filter || this.filter(arc.flow); }
 
   screenPos(id) {
     const arc = this.arcs.get(id);
@@ -299,7 +381,15 @@ export class Globe {
       const hits = this.raycaster.intersectObjects(targets.map(a => a.hit), false);
       const earthHit = this.earth ? this.raycaster.intersectObject(this.earth, false)[0] : null;
       const hit = hits.find(h => !earthHit || h.distance <= earthHit.distance + 0.001);
-      this.emitSelect(hit ? targets.find(a => a.hit === hit.object).id : null);
+      if (hit) { this.emitSelect(targets.find(a => a.hit === hit.object).id); return; }
+      if (this.selected) this.emitSelect(null);
+      if (earthHit) {
+        const v = this.group.worldToLocal(earthHit.point.clone()).normalize();
+        const lat = 90 - Math.acos(Math.max(-1, Math.min(1, v.y))) / D;
+        let lon = Math.atan2(v.z, -v.x) / D - 180;
+        if (lon < -180) lon += 360;
+        for (const fn of this.listeners.country) fn({ lat, lon });
+      } else for (const fn of this.listeners.country) fn(null);
     });
   }
 
@@ -321,8 +411,16 @@ export class Globe {
   }
 
   loop() {
+    if (this.active === false) { this.clock.getDelta(); requestAnimationFrame(this.loop); return; }
     const dt = Math.min(0.1, this.clock.getDelta());
     const t = this.clock.elapsedTime;
+    if (this.fly) {
+      const k = Math.min(1, (t - this.fly.t0) / this.fly.dur);
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      const len = this.fly.from.length() + (this.fly.to.length() - this.fly.from.length()) * e;
+      this.camera.position.copy(this.fly.from.clone().normalize().lerp(this.fly.to.clone().normalize(), e).normalize().multiplyScalar(len));
+      if (k >= 1) this.fly = null;
+    }
     this.controls.update();
     const motion = this.reducedMotion ? 0 : 1;
     if (this.rings) this.rings.forEach(r => {
@@ -342,14 +440,31 @@ export class Globe {
       arc.core.material.opacity = 0.85 * arc.shown;
       arc.glow.material.opacity = theme.glow * arc.shown;
       arc.packets.material.opacity = arc.shown;
+      const grow = arc.born === -Infinity ? 1 : Math.min(1, (t - arc.born) / 0.9);
+      if (grow < 1 || arc.growing) {
+        arc.growing = grow < 1;
+        for (const m of [arc.core, arc.glow]) m.geometry.setDrawRange(0, grow >= 1 ? Infinity : Math.ceil(m.geometry.index.count * grow / 6) * 6);
+      }
+      if (grow >= 1 && !arc.rippled) { arc.rippled = true; this.addRipple(arc); }
       const arr = arc.packets.geometry.attributes.position.array;
       for (let j = 0; j < arc.n; j++) {
-        const s = ((j / arc.n) + t * arc.speed * motion) % 1;
+        const s = (((j / arc.n) + t * arc.speed * motion) % 1) * grow;
         arc.curve.getPoint(s, this.tmp);
         arr[j * 3] = this.tmp.x; arr[j * 3 + 1] = this.tmp.y; arr[j * 3 + 2] = this.tmp.z;
       }
       arc.packets.geometry.attributes.position.needsUpdate = true;
     }
+    this.ripples = this.ripples.filter(r => {
+      const k = (t - r.t0) / 1.4;
+      if (k >= 1) { this.arcGroup.remove(r.mesh); r.mesh.geometry.dispose(); r.mesh.material.dispose(); return false; }
+      r.mesh.scale.setScalar(1 + k * 7);
+      r.mesh.material.opacity = (1 - k) * 0.9;
+      return true;
+    });
+    if (this.atmoMat && this.effects && !this.reducedMotion) {
+      this.pulse += (this.pulseTarget - this.pulse) * Math.min(1, dt * 0.6);
+      this.atmoMat.uniforms.k.value = this.atmoBase * (0.78 + 0.5 * this.pulse);
+    } else if (this.atmoMat && this.atmoBase != null) this.atmoMat.uniforms.k.value = this.atmoBase;
     for (const fn of this.frameHooks || []) fn();
     this.renderer.render(this.scene, this.camera);
     requestAnimationFrame(this.loop);

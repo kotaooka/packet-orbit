@@ -9,12 +9,18 @@ const mqDark = matchMedia('(prefers-color-scheme: dark)');
 const mqMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const mqWide = matchMedia('(min-width: 720px)');
 const theme = () => (mqDark.matches ? 'dark' : 'light');
+const EN = document.documentElement.lang === 'en';
+const T = EN
+  ? { down: 'Down', up: 'Up', proto: 'Protocol', dist: 'Distance', port: n => `port ${n}`, close: 'Close', km: n => `${n.toLocaleString('en-US')} km` }
+  : { down: '受信', up: '送信', proto: '方式', dist: '距離', port: n => `${n} 番`, close: '閉じる', km: n => `${n.toLocaleString('ja-JP')} km` };
+const EN_NAMES = { '日本': 'Japan', 'アメリカ合衆国': 'United States', 'シンガポール': 'Singapore', 'ドイツ': 'Germany', 'オーストラリア': 'Australia', 'ベルギー': 'Belgium', 'アイルランド': 'Ireland', '同じネットワーク': 'Local network', 'Windows のサービス': 'Windows services' };
+const tr = v => (EN && v != null ? EN_NAMES[v] ?? v : v);
 const num = b => { const [n, u] = fmtRate(b); return `<b class="num">${n}</b><span class="unit">${u}</span>`; };
 
 document.documentElement.dataset.theme = theme();
 startStars(theme, () => mqMotion.matches);
 
-const globe = new Globe($('globe'), { theme: theme(), reducedMotion: mqMotion.matches, viewOffsetX: -0.2, interactive: mqWide.matches, zoom: false });
+const globe = new Globe($('globe'), { landUrl: new URL('./land.json', import.meta.url).href, theme: theme(), reducedMotion: mqMotion.matches, viewOffsetX: -0.2, interactive: mqWide.matches, zoom: false });
 const source = new DemoSource(mqMotion.matches ? 'static' : 'live', document.documentElement.dataset.version);
 let flows = [];
 let origin = null;
@@ -42,14 +48,14 @@ function renderCard() {
   if (!f) return;
   const card = $('card');
   card.style.setProperty('--c', colorFor(f.app, theme()));
-  const sub = [...new Set([f.city, f.region].filter(Boolean))].join('・');
+  const sub = [...new Set([f.city, f.region].filter(Boolean))].join(EN ? ', ' : '・');
   card.innerHTML = `
-    <div class="c-app"><span class="sw" aria-hidden="true"></span>${h(f.appName)}<small>${h(f.exe)}</small></div>
-    <p class="c-place">${h(f.country)}${sub ? `<span>${h(sub)}</span>` : ''}</p>
-    <p class="c-host">${h(f.host || f.ip)}</p>
-    <dl class="c-rates"><div><dt>受信</dt><dd>${num(f.down)}</dd></div><div><dt>送信</dt><dd>${num(f.up)}</dd></div></dl>
-    <dl class="c-meta"><div><dt>方式</dt><dd>${h(f.protos.join('・'))}　${h(f.ports.join('・'))} 番</dd></div><div><dt>距離</dt><dd>${f.lat != null && origin ? distanceKm(origin, f).toLocaleString('ja-JP') + ' km' : '—'}</dd></div></dl>
-    <button type="button" class="c-close">閉じる</button>`;
+    <div class="c-app"><span class="sw" aria-hidden="true"></span>${h(tr(f.appName))}<small>${h(f.exe)}</small></div>
+    <p class="c-title">${h(f.host || f.ip).replace(/([./-])/g, '$1<wbr>')}</p>
+    <p class="c-place">${h(tr(f.country))}${sub ? `<span>${h(sub)}</span>` : ''}</p>
+    <dl class="c-rates"><div><dt>${T.down}</dt><dd>${num(f.down)}</dd></div><div><dt>${T.up}</dt><dd>${num(f.up)}</dd></div></dl>
+    <dl class="c-meta"><div><dt>${T.proto}</dt><dd>${h(f.protos.join(EN ? ', ' : '・'))}${EN ? ', ' : '　'}${h(T.port(f.ports.join(EN ? ', ' : '・')))}</dd></div><div><dt>${T.dist}</dt><dd>${f.lat != null && origin ? T.km(distanceKm(origin, f)) : '—'}</dd></div></dl>
+    <button type="button" class="c-close">${T.close}</button>`;
   card.querySelector('.c-close').onclick = () => globe.select(null);
 }
 
@@ -120,7 +126,17 @@ document.querySelectorAll('[data-step]').forEach(el => io.observe(el));
 const fade = () => {
   const end = $('privacy').getBoundingClientRect().top;
   const k = Math.max(0, Math.min(1, end / innerHeight));
-  $('globe').style.opacity = String(0.15 + 0.85 * k);
+  let o = 0.15 + 0.85 * k;
+  if (!mqWide.matches) {
+    const clamp = v => Math.max(0, Math.min(1, v));
+    const g = $('globe').getBoundingClientRect();
+    const copy = document.querySelector('.hero-copy').getBoundingClientRect();
+    const hero = document.querySelector('.hero').getBoundingClientRect();
+    const over = clamp((g.bottom - copy.top - 60) / (innerHeight * 0.2));
+    const stay = clamp((hero.bottom - g.top - innerHeight * 0.25) / (innerHeight * 0.2));
+    o *= 1 - 0.8 * over * stay;
+  }
+  $('globe').style.opacity = String(o);
 };
 addEventListener('scroll', fade, { passive: true });
 fade();

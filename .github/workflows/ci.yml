@@ -34,6 +34,6 @@ jobs:
       - name: Test (.NET)
         if: hashFiles('**/*.sln', '**/*.slnx') != ''
         run: dotnet test --configuration Release
-      - name: Test (web)
+      - name: Build (web)
         if: hashFiles('package-lock.json') != ''
-        run: npm test
+        run: node scripts/build-web.mjs

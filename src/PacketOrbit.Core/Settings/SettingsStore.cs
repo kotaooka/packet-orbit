@@ -32,6 +32,11 @@ public sealed class SettingsStore(string path)
         var geo = Str(root["geoUpdated"]);
         if (geo is not null && DateOnly.TryParseExact(geo, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) s.GeoUpdated = d;
         s.GeoDeclined = Bool(root["geoDeclined"]) ?? false;
+        if (root["historyDays"] is JsonValue hv && hv.TryGetValue<int>(out var days) && AppSettings.HistoryChoices.Contains(days)) s.HistoryDays = days;
+        var view = Str(root["view"]);
+        if (view is not null && AppSettings.Views.Contains(view)) s.View = view;
+        var sort = Str(root["appSort"]);
+        if (sort is not null && AppSettings.AppSorts.Contains(sort)) s.AppSort = sort;
         return s;
     }
 
@@ -48,6 +53,9 @@ public sealed class SettingsStore(string path)
             ["window"] = settings.Window is null ? null : JsonSerializer.SerializeToNode(settings.Window, Options),
             ["geoUpdated"] = settings.GeoUpdated?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["geoDeclined"] = settings.GeoDeclined,
+            ["historyDays"] = settings.HistoryDays,
+            ["view"] = settings.View,
+            ["appSort"] = settings.AppSort,
         };
         var tmp = Path + ".tmp";
         File.WriteAllText(tmp, json.ToJsonString(Options));

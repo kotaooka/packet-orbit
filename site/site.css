@@ -43,6 +43,7 @@ a { color: inherit; }
 .nav nav { margin-left: auto; display: flex; gap: 14px; font-size: 14px; }
 .nav nav a { text-decoration: none; color: var(--ink-2); white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
 .nav nav a:hover { color: var(--ink); }
+.nav nav a.lang { margin-left: 6px; padding: 0 12px; border: 1px solid var(--panel-line); border-radius: 999px; color: var(--ink); }
 
 main, .foot { position: relative; z-index: 2; pointer-events: none; }
 main a, main button, main .panel, main video, .foot a, .sheet { pointer-events: auto; }
@@ -51,6 +52,7 @@ main a, main button, main .panel, main video, .foot a, .sheet { pointer-events: 
 .hero-copy { max-width: 560px; }
 .eyebrow { color: var(--ink-2); font-size: 13px; letter-spacing: .04em; }
 .hero h1 { margin-top: 14px; font-size: clamp(34px, 5.2vw, 64px); line-height: 1.22; font-weight: 700; letter-spacing: -.01em; }
+.hero h1:lang(en) { text-wrap: balance; }
 .hero h1 em { font-style: normal; color: var(--gold); }
 .lead { margin-top: 18px; color: var(--ink-2); font-size: 16px; max-width: 34em; }
 .cta { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 12px; }
@@ -90,9 +92,9 @@ body.ready .hero > :nth-child(3) { animation-delay: 600ms; }
 .c-app { display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .c-app .sw { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 14px 2px var(--c); }
 .c-app small { font-weight: 400; color: var(--ink-2); font-size: 12px; }
-.c-place { margin-top: 12px; font-family: var(--f-head), var(--f-body); font-size: 30px; font-weight: 500; line-height: 1.2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
-.c-place span { font-family: var(--f-body); font-size: 16px; color: var(--ink-2); }
-.c-host { margin-top: 4px; color: var(--ink-2); font-size: 13px; word-break: break-all; }
+.c-title { margin-top: 12px; font-family: var(--f-head), var(--f-body); font-size: 24px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.c-place { margin-top: 4px; font-size: 16px; font-weight: 500; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.c-place span { font-size: 14px; font-weight: 400; color: var(--ink-2); }
 .c-rates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
 .c-rates dt, .c-meta dt { font-size: 12px; color: var(--ink-2); }
 .c-rates .num { font-size: 28px; }
@@ -139,7 +141,7 @@ code { font-family: var(--f-num), monospace; background: var(--hover); padding: 
   .flow { gap: 40px; }
   .flow li + li::before { left: 50%; top: -34px; width: 2px; height: 28px; background: repeating-linear-gradient(180deg, var(--accent) 0 6px, transparent 6px 12px); animation: none; }
   .flow li + li::after { left: calc(50% - 5px); top: -10px; border-left-color: transparent; border-top-color: var(--accent); }
-  .nav nav a:not(:last-child) { display: none; }
+  .nav nav a:not(:nth-last-child(-n+2)) { display: none; }
 }
 @media (max-width: 719px) {
   body { font-size: 15px; }
@@ -150,8 +152,10 @@ code { font-family: var(--f-num), monospace; background: var(--hover); padding: 
   .stats { position: static; margin-top: 26px; gap: 14px; padding: 12px 16px; justify-content: space-between; }
   .stats .num { font-size: 18px; }
   .try { position: static; margin-top: 12px; }
-  .tour { padding-top: 30vh; }
-  .step { margin-bottom: 45vh; padding: 22px; }
+  .tour { padding-top: 8vh; padding-bottom: 20vh; }
+  .tour-title { margin-bottom: 12vh; }
+  .step { margin-bottom: 32vh; padding: 22px; }
+  .sheet { padding-top: 56px; padding-bottom: 56px; }
   .card { left: 16px; right: 16px; width: auto; bottom: 16px; }
   .globe canvas { cursor: default; }
 }
