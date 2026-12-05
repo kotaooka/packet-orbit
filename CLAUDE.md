@@ -2,26 +2,18 @@
 
 packet-orbit：PC の通信先を 3D の地球儀に光の弧で描く Windows アプリ（.NET 9 の WPF＋WebView2、画面は three.js）と、その紹介サイト（GitHub Pages）。仕様は SPEC.md、使い方は README.md、開発の手順は `docs/development.md`。
 
-<!-- common-rules:begin kotaooka/kotaooka.github.io の rules/common.md から tools/sync_rules.py で同期する。この区画は直接直さない -->
-## 共通の規則
-- 返答は日本語。コード内コメントは書かない。
-- 頼まれていない機能・画面要素・変更は足さない。範囲外の変更が必要なら、先に理由を添えて確認する。
-- 作業中に依頼の範囲外の問題・改善点を見つけたら、直さずに Issue に起票して報告する。ラベルはリポジトリにあるもの（不具合・改善など）から選ぶ。`.github/ISSUE_TEMPLATE/` があれば、本文はその欄（現象・期待する動き・根拠・完了の条件など）に沿って書く。
-- テストを通すために期待値・許容差を緩めたり、テストを消したり飛ばしたりしない。合わないときは原因を調べ、直せなければ報告する。
-- Issue の「完了の条件」を満たしたことを確かめてから閉じる。満たせない点が残れば、Issue にコメントで書いて開いたままにする。
+## 作業の規則
+- 作業の進め方・確かめ方・Issue・コミットの規則は app-dev-workflow スキルに従う。ここにはこのリポジトリ固有のことだけを書く。
 - コミットの作者・コミッタは `kotaooka <115392256+kotaooka@users.noreply.github.com>`。コミット前にこのリポジトリで次を実行する。
   ```
   git config user.name "kotaooka"
   git config user.email "115392256+kotaooka@users.noreply.github.com"
   ```
-- Issue を直すコミットには `Fixes #番号` を付ける。1 つのコミットに複数の Issue の修正を混ぜない。
-<!-- common-rules:end -->
 
 ## 作業ルール
 - 「できた」と言う前に実際に動かして確かめる（単体テスト、画面の自動テスト、手元での起動）。確かめていないものは未確認と書く。
 - 画面のテスト（`npm test`）は CI では流さない。push の前に手元で必ず流し、結果を PR に書く。
 - 挙動を変えたら README も同じコミットで直す。README は英語（`README.md`、既定）と日本語（`README.ja.md`）の 2 つで、両方を同じ内容に保つ。README は使う人向け、開発の手順は `docs/development.md`。
-- 未確認のままマージした項目は Issue（ラベル：要確認）にある。作業を始めるときに見て、確かめられるものは確かめて閉じる。
 - 画面の見た目は `design/decision.md`（B 案「軌道」、書体 Zen Kaku Gothic New＋Outfit）に従う。
 
 ## この PC（Windows 11）の環境
