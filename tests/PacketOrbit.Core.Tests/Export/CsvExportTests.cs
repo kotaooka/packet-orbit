@@ -16,7 +16,7 @@ public class CsvExportTests
     public void 見出しと1行目が仕様の列の順に並ぶ()
     {
         var lines = CsvExport.Snapshot([Flow()], At, Tokyo).Split("\r\n");
-        Assert.Equal("時刻,アプリ,実行ファイル,ホスト名,IP アドレス,国,都市,運営元,方式,ポート,受信（B/s）,送信（B/s）,通算の受信（B）,通算の送信（B）,最初に見えた時刻", lines[0]);
+        Assert.Equal("時刻,アプリ,実行ファイル,ホスト名,IP アドレス,国,都市,運営元,方式,ポート,受信（B/s）,送信（B/s）,通算の受信（B）,通算の送信（B）,最初に確認した時刻", lines[0]);
         Assert.Equal("2026-12-05 12:04:05,Chrome,chrome.exe,github.com,20.27.177.113,日本,Tokyo,AS8075 Microsoft Corporation,TCP・UDP,443・80,2100,300,123456,789,2026-12-05 12:02:05", lines[1]);
         Assert.Equal("", lines[^1]);
     }

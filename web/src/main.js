@@ -116,7 +116,7 @@ function renderAppDetail() {
     <dl class="mini"><div><dt>接続</dt><dd><b class="num">${d.count}</b> 件</dd></div><div><dt>受信</dt><dd>${num(d.down)}</dd></div><div><dt>送信</dt><dd>${num(d.up)}</dd></div></dl>
     <h4>国別</h4>
     <ul class="bars">${d.countries.slice(0, 6).map((r, i) => `<li><span>${h(r.country)}</span><span>${num(r.rate)}</span>${cm[i]}</li>`).join('')}</ul>
-    <h4>相手（量の順）</h4>
+    <h4>相手（通信量の多い順）</h4>
     <ul class="peers">${d.peers.map(f => peerRow(f, theme, f.country)).join('')}</ul>`;
 }
 
@@ -276,11 +276,11 @@ function renderCard() {
     <p class="c-ended" hidden>この通信は終わりました</p>
     <dl class="c-rates"><div><dt>受信</dt><dd data-f="down"></dd></div><div><dt>送信</dt><dd data-f="up"></dd></div></dl>
     <svg class="spark" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path class="up"></path><path class="down"></path></svg>
-    <div class="spark-legend"><span class="spark-span">直近 60 秒</span><span>実線 受信・点線 送信</span></div>
+    <div class="spark-legend"><span class="spark-span">直近 60 秒</span><span>実線が受信、点線が送信</span></div>
     <dl class="c-sec c-totals">
       <div><dt>通算の受信</dt><dd data-f="totalDown"></dd></div>
       <div><dt>通算の送信</dt><dd data-f="totalUp"></dd></div>
-      <div><dt>最初に見えた時刻</dt><dd data-f="seen"></dd></div>
+      <div><dt>最初に確認した時刻</dt><dd data-f="seen"></dd></div>
       <div><dt>つながっている時間</dt><dd data-f="dur"></dd></div>
     </dl>
     <dl class="c-sec">
@@ -331,7 +331,7 @@ function renderProc() {
   const card = $('card');
   const p = state.proc.get(state.selected);
   if (!p) return;
-  card.querySelector('.c-path').textContent = p.path ?? '場所を調べられません（権限が足りないなど）';
+  card.querySelector('.c-path').textContent = p.path ?? '場所を調べられませんでした（権限が足りないなど）';
   card.querySelector('.c-pid').textContent = p.pid ? String(p.pid) : '—';
   card.querySelector('.c-sign').textContent = p.signature === 'signed' ? (p.signer ?? '署名あり') : p.signature === 'unsigned' ? '署名なし' : p.path ? '署名を確かめられません' : '—';
   card.querySelector('.c-reveal').hidden = !p.path;
@@ -427,7 +427,7 @@ function startCinema() {
   if (view !== globe) setView('globe');
   if (state.selected) view.select(null);
   cinema.order = state.flows.filter(f => f.kind === 'public' && f.lat != null && predicate(f) && globe.arcs.get(f.id) && !globe.arcs.get(f.id).local).sort((a, b) => b.down + b.up - (a.down + a.up)).slice(0, 8).map(f => f.id);
-  if (!cinema.order.length) { notify('巡る相手がいません'); return; }
+  if (!cinema.order.length) { notify('巡る通信がありません'); return; }
   cinema.on = true;
   cinema.i = 0;
   $('cineBtn').setAttribute('aria-pressed', 'true');
@@ -643,7 +643,7 @@ $('tlMenu').addEventListener('click', () => {
   $('histRangeSel').disabled = !tl.sel;
   $('histRangeSel').closest('label').classList.toggle('off', !tl.sel);
   if (!tl.sel && $('histRangeSel').checked) document.querySelector('input[name=histRange][value=hour]').checked = true;
-  $('histRangeNote').textContent = tl.sel ? `選んだ範囲：${fmtStamp(tl.sel[0], false)} 〜 ${fmtStamp(tl.sel[1], false)}` : 'タイムラインを Shift を押しながらなぞると範囲を選べます。';
+  $('histRangeNote').textContent = tl.sel ? `選んだ範囲：${fmtStamp(tl.sel[0], false)} 〜 ${fmtStamp(tl.sel[1], false)}` : 'Shift キーを押しながらタイムラインをドラッグすると、範囲を選べます。';
   $('histDlg').showModal();
 });
 $('histClose').addEventListener('click', () => $('histDlg').close());
@@ -663,7 +663,7 @@ function renderHistorySettings() {
   const r = document.querySelector(`input[name=histDays][value="${days}"]`);
   if (r) r.checked = true;
   const [n, u] = fmtBytes(h?.sizeBytes ?? 0);
-  $('histSize').textContent = `保存している記録 ${n} ${u}`;
+  $('histSize').textContent = `保存している記録：${n} ${u}`;
   clearConfirm();
 }
 let clearTimer = null;

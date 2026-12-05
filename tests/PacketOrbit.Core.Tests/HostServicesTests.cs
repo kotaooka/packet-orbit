@@ -212,7 +212,7 @@ public sealed class HostServicesTests : IDisposable
         File.WriteAllText(file, """{"format":"nope"}""");
         using var f = new Fixture(_dir, []) { Pick = file };
         await f.Send("""{"type":"history","action":"import"}""");
-        Assert.Contains("packet-orbit の記録のファイルではありません", f.Last("notice").GetProperty("message").GetString());
+        Assert.Contains("packet-orbit の記録ファイルではありません", f.Last("notice").GetProperty("message").GetString());
         await f.Send("""{"type":"ready"}""");
         Assert.Equal("local", f.Last("state").GetProperty("history").GetProperty("source").GetString());
     }

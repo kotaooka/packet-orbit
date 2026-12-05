@@ -32,7 +32,7 @@ export class FlowView {
     this.el.appendChild(this.svg);
     this.empty = document.createElement('p');
     this.empty.className = 'flow-empty';
-    this.empty.textContent = '流れを描く通信がありません。';
+    this.empty.textContent = '表示できる通信がありません。';
     this.empty.hidden = true;
     this.el.appendChild(this.empty);
     this.tip = document.createElement('div');

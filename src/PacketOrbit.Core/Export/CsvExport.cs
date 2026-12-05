@@ -7,7 +7,7 @@ namespace PacketOrbit.Core.Export;
 public static class CsvExport
 {
     public static readonly string[] Header =
-        ["時刻", "アプリ", "実行ファイル", "ホスト名", "IP アドレス", "国", "都市", "運営元", "方式", "ポート", "受信（B/s）", "送信（B/s）", "通算の受信（B）", "通算の送信（B）", "最初に見えた時刻"];
+        ["時刻", "アプリ", "実行ファイル", "ホスト名", "IP アドレス", "国", "都市", "運営元", "方式", "ポート", "受信（B/s）", "送信（B/s）", "通算の受信（B）", "通算の送信（B）", "最初に確認した時刻"];
 
     public static string Snapshot(IEnumerable<FlowDto> flows, DateTimeOffset at, TimeZoneInfo zone)
     {

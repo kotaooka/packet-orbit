@@ -49,14 +49,14 @@ public static class HistoryFile
     {
         JsonDocument doc;
         try { doc = JsonDocument.Parse(stream); }
-        catch (JsonException) { throw new InvalidDataException("packet-orbit の記録のファイルではありません（JSON として読めません）。"); }
+        catch (JsonException) { throw new InvalidDataException("packet-orbit の記録ファイルではありません（JSON として読めません）。"); }
         using (doc)
         {
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || Str(root, "format") != Format) throw new InvalidDataException("packet-orbit の記録のファイルではありません。");
-            if (!root.TryGetProperty("version", out var v) || !v.TryGetInt32(out var version) || version < 1) throw new InvalidDataException("記録のファイルの版が分かりません。");
+            if (root.ValueKind != JsonValueKind.Object || Str(root, "format") != Format) throw new InvalidDataException("packet-orbit の記録ファイルではありません。");
+            if (!root.TryGetProperty("version", out var v) || !v.TryGetInt32(out var version) || version < 1) throw new InvalidDataException("記録ファイルの版が分かりません。");
             if (version > Version) throw new InvalidDataException($"新しい版（{version}）の packet-orbit で書き出された記録です。packet-orbit を更新してから読み込んでください。");
-            if (!root.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array) throw new InvalidDataException("記録のファイルに中身がありません。");
+            if (!root.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array) throw new InvalidDataException("記録ファイルに中身がありません。");
             var list = new List<HistoryRow>();
             foreach (var r in rows.EnumerateArray())
             {

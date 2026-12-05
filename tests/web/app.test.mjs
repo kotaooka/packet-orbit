@@ -597,7 +597,7 @@ test('設定で記録の期間を選ぶと setHistory が送られ、すべて�
   await page.locator('#settingsBtn').click();
   await page.locator('#settings[open]').waitFor();
   assert.equal(await page.locator('input[name=histDays][value="7"]').isChecked(), true);
-  assert.match(await page.locator('#histSize').innerText(), /保存している記録 \d/);
+  assert.match(await page.locator('#histSize').innerText(), /保存している記録：\d/);
   await page.locator('label:has(input[name=histDays][value="1"])').click();
   assert.ok(await page.evaluate(() => window.__po.source.sent.some(m => m.type === 'setHistory' && m.days === 1)));
   await page.locator('label:has(input[name=histDays][value="0"])').click();
