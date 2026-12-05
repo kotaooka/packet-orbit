@@ -88,6 +88,7 @@ It stores the following in `%LOCALAPPDATA%\packet-orbit\`.
 - Peer names come from Windows' record of the names it looked up. If an app looks names up itself (such as DNS over HTTPS), or the lookup happened before packet-orbit started, the IP address is shown instead
 - It shows up to 120 peers, busiest first (the totals at the top include all traffic). The flow diagram shows up to 15 peers and groups the rest
 - For some processes, the file location and signature cannot be read because of permissions (the card says so). Signatures are checked only with what is on your PC, without checking for revocation
+- A recording export holds up to 1 million rows (one row per peer per 10 seconds). For more, it asks you to pick a shorter period
 - With a VPN, most traffic appears as a single arc to the VPN server
 - It cannot stop or block traffic, or warn about unusual connections
 - Only one copy can run at a time (a second copy explains this and exits)

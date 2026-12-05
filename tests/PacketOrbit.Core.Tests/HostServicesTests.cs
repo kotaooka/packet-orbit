@@ -38,7 +38,7 @@ public sealed class HostServicesTests : IDisposable
         public HistoryStore History { get; }
         public HostController Controller { get; }
 
-        public Fixture(string dir, IReadOnlyList<FlowDto> flows)
+        public Fixture(string dir, IReadOnlyList<FlowDto> flows, long maxExportRows = 1_000_000)
         {
             History = new HistoryStore(Path.Combine(dir, "history.db"));
             var services = new HostServices
@@ -52,6 +52,7 @@ public sealed class HostServicesTests : IDisposable
                 CapturePng = () => Task.FromResult<byte[]?>([0x89, 0x50, 0x4E, 0x47]),
                 PickHistoryFile = () => Pick,
                 History = History,
+                MaxExportRows = maxExportRows,
             };
             Controller = new HostController(Settings, "1.1.0", () => new GeoStatusDto("ready", null, null, null), () => { }, _ => { }, s => Sent.Add(s), _ => Saves++, services);
         }
@@ -159,6 +160,29 @@ public sealed class HostServicesTests : IDisposable
         var se = f.Last("series");
         Assert.Equal(2, se.GetProperty("points").GetArrayLength());
         Assert.Equal(200, se.GetProperty("points")[1].GetProperty("down").GetDouble());
+    }
+
+    [Fact]
+    public async Task 書き出す行が多すぎるときは書き出さずに知らせる()
+    {
+        using var f = new Fixture(_dir, [], maxExportRows: 1);
+        f.History.Insert([Row(T0, 1000), Row(T0.AddSeconds(10), 5)]);
+        var ms = T0.ToUnixTimeMilliseconds();
+        await f.Send($$"""{"type":"history","action":"export","format":"json","from":{{ms}},"to":{{ms + 60000}}}""");
+        Assert.Empty(f.Files);
+        Assert.Contains("期間を短く", f.Last("notice").GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task 閉じた記録への問い合わせは例外にしない()
+    {
+        using var f = new Fixture(_dir, []);
+        f.History.Insert([Row(T0, 1000)]);
+        f.History.Dispose();
+        f.Controller.SendState();
+        var ms = T0.ToUnixTimeMilliseconds();
+        await f.Send($$"""{"type":"history","action":"timeline","from":{{ms}},"to":{{ms + 60000}},"bins":6}""");
+        Assert.Equal(6, f.Last("timeline").GetProperty("bins").GetArrayLength());
     }
 
     [Fact]

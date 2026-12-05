@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private readonly IAsnLookup _asn;
     private readonly HistoryStore _history;
     private readonly HistoryRecorder _recorder;
+    private Task _historyQueue = Task.CompletedTask;
     private readonly ProcessInfoService _processes = new(new WindowsProcessInspector());
     private readonly DispatcherTimer _purgeTimer = new() { Interval = TimeSpan.FromHours(1) };
     private IReadOnlyList<FlowDto> _current = [];
@@ -106,9 +107,12 @@ public partial class MainWindow : Window
     private void PurgeHistory()
     {
         if (App.Demo || _settings.HistoryDays <= 0) return;
-        try { _history.Purge(DateTimeOffset.UtcNow.AddDays(-_settings.HistoryDays)); }
-        catch (Exception) { }
+        var before = DateTimeOffset.UtcNow.AddDays(-_settings.HistoryDays);
+        QueueHistory(() => _history.Purge(before));
     }
+
+    private void QueueHistory(Action work) =>
+        _historyQueue = _historyQueue.ContinueWith(_ => { try { work(); } catch (Exception) { } }, TaskScheduler.Default);
 
     private static void RevealInExplorer(string path)
     {
@@ -222,7 +226,7 @@ public partial class MainWindow : Window
         }
         var all = _builder.Describe(_flows.Snapshot());
         _current = all;
-        try { _recorder.Add(all, now); } catch (Exception) { }
+        QueueHistory(() => _recorder.Add(all, now));
         Post(Messages.ToJson(SnapshotBuilder.BuildFrom(all, _controller.Origin, now)));
     }
 
@@ -310,7 +314,8 @@ public partial class MainWindow : Window
         _cts.Cancel();
         _capture?.Dispose();
         _purgeTimer.Stop();
-        try { _recorder.Flush(); } catch (Exception) { }
+        QueueHistory(_recorder.Flush);
+        try { _historyQueue.Wait(TimeSpan.FromSeconds(5)); } catch (AggregateException) { }
         _history.Dispose();
         _mmdb?.Dispose();
         _asnDb?.Dispose();

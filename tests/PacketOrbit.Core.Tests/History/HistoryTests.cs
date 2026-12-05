@@ -91,6 +91,40 @@ public sealed class HistoryTests : IDisposable
     }
 
     [Fact]
+    public void 古い記録を消すとファイルの大きさも減る()
+    {
+        using var store = new HistoryStore(DbPath);
+        store.Insert(Enumerable.Range(0, 20000).Select(i => Row(T0.AddDays(-10).AddSeconds(i * 10), i, ip: $"10.0.{i % 200}.{i % 250}")));
+        var before = store.SizeBytes();
+        store.Purge(T0.AddDays(-7));
+        Assert.Null(store.Extent());
+        Assert.True(store.SizeBytes() < before / 4, $"{before} -> {store.SizeBytes()}");
+        Assert.True(new FileInfo(DbPath).Length < before / 4);
+    }
+
+    [Fact]
+    public void 期間の行の数を数える()
+    {
+        using var store = new HistoryStore(DbPath);
+        store.Insert([Row(T0, 1), Row(T0.AddSeconds(10), 2), Row(T0.AddSeconds(10), 3, ip: "2.2.2.2"), Row(T0.AddSeconds(60), 4)]);
+        Assert.Equal(3, store.Count(T0, T0.AddSeconds(30)));
+    }
+
+    [Fact]
+    public void 閉じたあとの問い合わせは例外にせず空を返す()
+    {
+        var store = new HistoryStore(DbPath);
+        store.Insert([Row(T0, 1)]);
+        store.Dispose();
+        Assert.Null(store.Extent());
+        Assert.Equal(0, store.SizeBytes());
+        Assert.Empty(store.At(T0));
+        Assert.DoesNotContain(store.Timeline(T0, T0.AddSeconds(30), 3), b => b.Down > 0);
+        store.Insert([Row(T0, 1)]);
+        store.Purge(T0);
+    }
+
+    [Fact]
     public void すべて消すと記録が空になる()
     {
         using var store = new HistoryStore(DbPath);
@@ -126,7 +160,7 @@ public sealed class HistoryTests : IDisposable
     {
         using var store = new HistoryStore(DbPath);
         store.Insert([Row(T0.AddSeconds(20), 3), Row(T0, 1), Row(T0.AddSeconds(10), 2), Row(T0, 9, ip: "2.2.2.2")]);
-        var s = store.Series("chrome.exe|1.1.1.1", T0, T0.AddSeconds(30));
+        var s = store.Series("chrome|1.1.1.1", T0, T0.AddSeconds(30));
         Assert.Equal(new long[] { 1, 2, 3 }, s.Select(r => r.Down).ToArray());
     }
 
@@ -165,6 +199,14 @@ public sealed class HistoryTests : IDisposable
     }
 
     [Fact]
+    public void 時刻が範囲の外の行は読み込まない()
+    {
+        var text = """{"format":"packet-orbit-history","version":1,"rows":[{"t":"1900-01-01T00:00:00Z","exe":"a.exe","ip":"1.1.1.1"},{"t":"3500-01-01T00:00:00Z","exe":"a.exe","ip":"1.1.1.1"},{"t":"2026-12-05T03:00:00Z","exe":"a.exe","ip":"1.1.1.1"}]}""";
+        var rows = HistoryFile.Read(new MemoryStream(Encoding.UTF8.GetBytes(text)));
+        Assert.Equal(T0, Assert.Single(rows).At);
+    }
+
+    [Fact]
     public void 読み込んだ記録は手元の記録とは別に開いて再生できる()
     {
         using var local = new HistoryStore(DbPath);
@@ -183,11 +225,21 @@ public sealed class HistoryTests : IDisposable
         Assert.Equal("2026-12-05 12:00:00,Chrome,chrome.exe,one.one.one.one,1.1.1.1,オーストラリア,Sydney,\"AS13335 Cloudflare, Inc.\",UDP,443,1000,10", lines[1]);
     }
 
+    [Theory]
+    [InlineData("chrome.exe", "chrome")]
+    [InlineData("Chrome.EXE", "chrome")]
+    [InlineData("system", "system")]
+    public void 記録のIDはいまの接続のIDと同じ形(string exe, string process)
+    {
+        var row = Row(T0, 1) with { Exe = exe };
+        Assert.Equal($"{process}|1.1.1.1", row.Id);
+    }
+
     [Fact]
     public void 記録から再生用の一覧を作ると10秒の量を毎秒に直す()
     {
         var f = Assert.Single(HistoryFile.ToFlows([Row(T0, 1000, 50)]));
-        Assert.Equal("chrome.exe|1.1.1.1", f.Id);
+        Assert.Equal("chrome|1.1.1.1", f.Id);
         Assert.Equal((100.0, 5.0), (f.Down, f.Up));
         Assert.Equal(["UDP"], f.Protos);
         Assert.Equal([443], f.Ports);

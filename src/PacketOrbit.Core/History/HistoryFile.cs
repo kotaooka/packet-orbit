@@ -61,7 +61,7 @@ public static class HistoryFile
             foreach (var r in rows.EnumerateArray())
             {
                 if (r.ValueKind != JsonValueKind.Object) continue;
-                if (!r.TryGetProperty("t", out var t) || !t.TryGetDateTimeOffset(out var at)) continue;
+                if (!r.TryGetProperty("t", out var t) || !t.TryGetDateTimeOffset(out var at) || at.Year is < 1971 or > 2999) continue;
                 var exe = Str(r, "exe"); var ip = Str(r, "ip");
                 if (exe is null || ip is null) continue;
                 list.Add(new HistoryRow(at.ToUniversalTime(), Str(r, "app") ?? exe, Str(r, "appName") ?? exe, exe, ip, Str(r, "host"), Str(r, "kind") ?? "public",

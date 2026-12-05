@@ -16,6 +16,7 @@ public sealed class HostController(
     private static readonly IReadOnlyList<CityDto> CityList = Cities.All.Select(c => new CityDto(c.Id, c.Name, c.Country, c.Region, c.Lat, c.Lon)).ToList();
     private readonly HostServices _s = services ?? new HostServices();
     private readonly Lock _lock = new();
+    private readonly SemaphoreSlim _work = new(1, 1);
     private HistoryStore? _imported;
     private string? _importedName;
 
@@ -43,7 +44,7 @@ public sealed class HostController(
         {
             await Dispatch(msg).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException or OutOfMemoryException or Microsoft.Data.Sqlite.SqliteException)
         {
             Notice("処理できませんでした：" + ex.Message);
         }
@@ -105,7 +106,8 @@ public sealed class HostController(
                 if (Str(msg, "url") is { } url && IsAllowedUrl(url)) openUrl(url);
                 break;
             case "procInfo":
-                ProcInfo(Str(msg, "id"));
+                var pid = Str(msg, "id");
+                await Task.Run(() => ProcInfo(pid)).ConfigureAwait(false);
                 break;
             case "reveal":
                 if (FlowById(Str(msg, "id")) is { } rf && _s.Describe?.Invoke(rf.Pid) is { Path: { } path }) _s.Reveal?.Invoke(path);
@@ -114,7 +116,9 @@ public sealed class HostController(
                 await ExportNow(Str(msg, "format")).ConfigureAwait(false);
                 break;
             case "history":
-                History(msg);
+                await _work.WaitAsync().ConfigureAwait(false);
+                try { await Task.Run(() => History(msg)).ConfigureAwait(false); }
+                finally { _work.Release(); }
                 break;
         }
     }
@@ -207,6 +211,7 @@ public sealed class HostController(
                 if (store is null || _s.SaveFile is null || Ms(msg, "from") is not { } ef || Ms(msg, "to") is not { } et) return;
                 var format = Str(msg, "format");
                 if (format is not ("json" or "csv")) return;
+                if (store.Count(ef, et) > _s.MaxExportRows) { Notice("書き出す記録が多すぎます。期間を短くして書き出してください。"); return; }
                 var rows = store.Range(ef, et);
                 var bytes = format == "json"
                     ? Encoding.UTF8.GetBytes(HistoryFile.ToJson(rows, _s.Now()))
