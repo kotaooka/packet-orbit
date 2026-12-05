@@ -18,7 +18,7 @@ concurrency:
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.1.0
@@ -34,6 +34,6 @@ jobs:
       - name: Test (.NET)
         if: hashFiles('**/*.sln', '**/*.slnx') != ''
         run: dotnet test --configuration Release
-      - name: Test (web)
+      - name: Build (web)
         if: hashFiles('package-lock.json') != ''
-        run: npm test -- --test-reporter=spec
+        run: node scripts/build-web.mjs

@@ -31,6 +31,8 @@ dotnet test
 npm test
 ```
 
+画面のテスト（`npm test`）は地球儀を WebGL で描くため、GPU のない GitHub Actions の Windows では 1 件 30 秒ほどかかり、上限に収まらない。そのため CI とリリースでは C# のテストと画面のビルドだけを行い、画面のテストは push の前に手元で流して、結果を PR に書く。
+
 ```powershell
 node scripts/build-web.mjs
 ```
@@ -70,7 +72,7 @@ WebView2 の `postMessage` で JSON を送り合う。型は `src/PacketOrbit.Co
 
 - 発行物は単一ファイルの `packet-orbit.exe` に、`wwwroot/`（画面）と TraceEvent の DLL・`amd64/`（ETW のネイティブ部品）を添えた形。TraceEvent はネイティブ部品を自分の DLL の隣から読むため、単一ファイルに入れない（`PacketOrbit.csproj` の `KeepTraceEventOnDisk`）
 
-- `VERSION` を上げた PR を main にマージすると、`.github/workflows/release.yml` がテスト・`build-web.mjs`・`dotnet publish`（win-x64、自己完結、単一ファイル）を行い、`packet-orbit-vX.Y.Z-win-x64.zip` を Release に付ける
+- `VERSION` を上げた PR を main にマージすると、`.github/workflows/release.yml` が C# のテスト・`build-web.mjs`・`dotnet publish`（win-x64、自己完結、単一ファイル）を行い、`packet-orbit-vX.Y.Z-win-x64.zip` を Release に付ける
 - `site/`・`web/`・`VERSION` を変えて main にマージすると、`.github/workflows/pages.yml` が紹介サイトを公開する
 - 手元で同じものを作るとき：
 

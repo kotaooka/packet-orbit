@@ -70,7 +70,6 @@ jobs:
         if: steps.version.outputs.skip == 'false'
         run: |
           npm ci
-          npm test
           dotnet test --configuration Release
       - name: Build
         if: steps.version.outputs.skip == 'false'
