@@ -4,15 +4,15 @@
 
 <h1>packet-orbit</h1>
 
-<p><b>See where your PC is talking to, live, on a 3D globe.</b><br>
-A Windows app that draws each connection as a glowing arc, with one color per app.</p>
+<p><b>PC がいまどこと通信しているかを、3D の地球儀に。</b><br>
+通信のひとつひとつを、アプリごとの色の光の弧で描く Windows アプリです。</p>
 
 <p>
-<a href="https://github.com/kotaooka/packet-orbit/releases/latest"><b>Download</b></a> ·
-<a href="https://kotaooka.github.io/packet-orbit/"><b>Website</b></a> ·
-<a href="#features"><b>Features</b></a> ·
-<a href="#install-and-run"><b>Install</b></a> ·
-<a href="README.ja.md"><b>日本語</b></a>
+<a href="https://github.com/kotaooka/packet-orbit/releases/latest"><b>ダウンロード</b></a> ·
+<a href="https://kotaooka.github.io/packet-orbit/"><b>紹介サイト</b></a> ·
+<a href="#できること"><b>できること</b></a> ·
+<a href="#インストールと起動"><b>インストール</b></a> ·
+<a href="README.en.md"><b>English</b></a>
 </p>
 
 <p>
@@ -23,104 +23,104 @@ A Windows app that draws each connection as a glowing arc, with one color per ap
 <a href="LICENSE"><img src="https://img.shields.io/github/license/kotaooka/packet-orbit?style=flat&color=8E9BFF" alt="License: MIT"></a>
 </p>
 
-<p><img src="docs/images/demo.webp" width="900" alt="packet-orbit in motion: arcs of light in each app's color reach from Tokyo to places around the globe, and the list on the right shows the traffic per app"></p>
+<p><img src="docs/images/demo.webp" width="900" alt="packet-orbit の画面の動き。地球儀の上で、東京からアプリごとの色の光の弧が世界の各地へ伸び、右の一覧にアプリごとの通信量が出ている"></p>
 
 </div>
 
-## Features
+## できること
 
-- Draws an arc of light from your home city (chosen on first run) to each peer's location, updated every second
-- Each app has its own color (Chrome is violet, Steam is gold, Discord is pink, and so on)
-- The more data a peer sends, the thicker and brighter its arc and the faster the particles flow along it. Arcs of peers that go quiet fade out over 10 seconds
-- Click an app in the list on the right to show only that app's arcs, with its peers (busiest first) and its traffic per country below. Click it again to show everything. The list can be sorted by traffic, name, or number of connections, and the choice is kept for next time
-- Click an arc to see its details. The heading is the peer's host name (like github.com, or the IP address if there is none), followed by the country and city, the current download and upload rates, a graph of the last 60 seconds, the total traffic and how long it has been connected since startup, who runs the peer's network (for example AS15169 Google LLC), and the app's file location and digital signature publisher. "Open location" opens File Explorer, and buttons copy the IP address or host name. Press Esc to close
-- Click land on the globe or map to light up that country's outline and list your traffic with it
-- Search (Ctrl+F): filter arcs by app, host name, IP address, country, city, or network owner
-- Rankings: the top 10 peers, countries, or apps, by current traffic, total traffic since startup, or the total over a period (the last hour, today, 7 days, or 30 days, worked out from the recording)
-- Three views, switched with the 1, 2, and 3 keys: the globe, a world map (drag to move, scroll to zoom up to 8x), and a flow diagram (bands from app to country to peer, as wide as their traffic; switch between download and upload)
-- The globe is drawn from NASA satellite imagery: Blue Marble on the day side and Black Marble city lights on the night side. The line between day and night follows the sun's real position (updated every minute), and sunlight glints on the oceans. In the dark theme the background is a starry sky with the Milky Way. The illustrated look of earlier versions can be chosen in settings ("Look of the globe")
-- Clouds float just above the globe. By default they come from a satellite image bundled with the app (March 20, 2025) and drift slowly. In settings you can switch to yesterday's real clouds (downloaded from NASA once a day) or turn them off. Clouds are shown only with the realistic look
-- When a new peer appears, its arc grows and a ripple spreads, and the atmosphere glows brighter with your total traffic
-- Cinema mode (C key): the camera tours your busiest peers, 8 seconds each. Touch the mouse or a key to stop
-- Pause (Space): freezes the screen. The app keeps counting while paused, and resuming jumps to the latest state
-- Export: save the current connections as CSV (opens in Excel) or the current screen as PNG
-- Record and replay: traffic is recorded on your PC in 10-second steps (7 days by default). Pick a past time on the timeline at the bottom to replay it in any view (1x, 10x, 60x, or 600x). Recordings can be exported as JSON or CSV, and an exported JSON file can be opened and replayed (it is not mixed into your own recording). While recording, "Recording" is shown at the bottom right
-- Peers on your home or office network are shown as a ring of light around your city
-- Light and dark themes (follow Windows, or pick one). If Windows' "Animation effects" is off, ripples and other motion are toned down
-- Drag or use the arrow keys to spin the globe, and scroll to zoom
-- English and Japanese screens. By default the app follows Windows' display language (Japanese if Windows is in Japanese, English otherwise); you can pick one in settings ("Language"). Dates and numbers follow the language, and country names are shown in that language
-- Update check: at startup the app checks GitHub for a newer version, and if there is one, shows "vX.Y.Z is available" below the top bar. Click it to open the release page in your browser, or press × to stop being told about that version. You can also press "Check now" in settings, or turn off the check at startup. The app never downloads or installs updates by itself
+- 出発点の都市（初回に選ぶ）から、通信相手の場所まで光の弧を描きます。1 秒ごとに更新します
+- 弧の色はアプリごとに違います（Chrome は紫、Steam は金、Discord は桃色など）
+- 通信量が多い相手ほど弧が太く明るくなり、弧の上を流れる光の粒が速くなります。通信が止まった相手の弧は 10 秒かけて消えます
+- 右の一覧でアプリをクリックすると、そのアプリの弧だけを表示し、その下に相手の一覧（通信量の多い順）と国ごとの量を出します。もう一度クリックすると戻ります。一覧は通信量・名前・件数の順に並べ替えられ、選んだ並べ方は次に起動したときも使います
+- 弧をクリックすると詳細を表示します。見出しは相手のホスト名（github.com など。無ければ IP アドレス）で、その下に国と都市、いまの受信と送信の量、直近 60 秒の折れ線、起動してからの通算の量とつながっている時間、相手の運営元（例：AS15169 Google LLC）、実行ファイルの場所とデジタル署名の発行元を出します。「場所を開く」でエクスプローラーが開き、IP アドレスやホスト名はボタンでコピーできます。Esc で閉じます
+- 地球儀や地図の陸をクリックすると、その国の輪郭が光り、その国との通信の一覧を出します
+- 検索（Ctrl＋F）：アプリ名・ホスト名・IP アドレス・国・都市・運営元で弧を絞り込みます
+- ランキング：相手・国・アプリの上位 10 を、いまの量、通算の量（起動してから）、期間の合計（直近 1 時間・今日・7 日・30 日。記録から集計）の順で出します
+- 3 つの表示を 1・2・3 のキーで切り替えられます。地球儀、世界地図（ドラッグで動かし、ホイールで 8 倍まで拡大）、流れの図（アプリ → 国 → 相手の帯の太さで通信量を表す図。受信と送信を切り替え）
+- 地球儀は NASA の衛星画像で描きます。昼側は Blue Marble、夜側は Black Marble の街明かりで、昼と夜の境目は実際の太陽の位置に合わせて 1 分ごとに動き、海には太陽の光が照り返します。ダークのテーマでは、背景が星空と天の川になります。1.1 までのイラストの見た目は、設定の「地球の見た目」で選べます
+- 地表の少し上に雲を載せます。既定では、アプリに入っている衛星の雲の画像（2025 年 3 月 20 日）をゆっくり流します。設定で「昨日の実際の雲」（NASA から 1 日 1 回取得）か「出さない」に変えられます。雲は写実の見た目のときだけ出ます
+- 新しい相手が現れると弧が伸びて波紋が広がり、合計の通信量に合わせて大気の光が強くなります
+- シネマモード（C キー）：通信量の多い相手を 8 秒ずつ、カメラが順に巡ります。マウスやキーを触ると止まります
+- 一時停止（Space）：画面の更新を止めます。止めている間も通信量は数え続け、再開すると最新の状態に戻ります
+- 書き出し：いまの接続の一覧を CSV（Excel で開けます）で、いまの画面を PNG で保存できます
+- 通信の記録と再生：通信を 10 秒ごとにまとめて PC の中に記録し（既定で 7 日分）、画面の下のタイムラインで過去の時刻を選ぶと、その時刻の通信をどの表示でも再生します（1・10・60・600 倍速）。記録は JSON か CSV で書き出せます。書き出した JSON は読み込んで再生できます（手元の記録には混ぜません）。記録している間は、画面の右下に「記録中」と出ます
+- 家庭や職場の同じネットワークの相手は、出発点のまわりの光の輪で表します
+- ライト・ダークのテーマ（Windows の設定に合わせるか、どちらかに固定）。Windows の「アニメーション効果」をオフにしていると、波紋などの動きを控えます
+- 地球儀はドラッグか矢印キーで回し、ホイールで拡大・縮小できます
+- 画面は英語と日本語です。既定では Windows の表示言語に合わせ（Windows が日本語なら日本語、それ以外は英語）、設定の「言語」で選べます。日時と数字の書き方、国の名前も言語に合わせます
+- 更新の確認：起動時に GitHub で新しい版があるかを調べ、あれば上の帯のすぐ下に「vX.Y.Z があります」と出します。押すと Release のページを既定のブラウザで開き、× を押すとその版はもう知らせません。設定の「今すぐ確かめる」でも調べられ、起動時の確認は切れます。アプリが自分で更新を落としたり入れ替えたりはしません
 
-## Requirements
+## 動かす環境
 
-- Windows 11 (64-bit)
-- Permission to run as administrator
-- Microsoft Edge WebView2 Runtime (included with Windows 11)
+- Windows 11（64 ビット）
+- 管理者として実行できること
+- Microsoft Edge WebView2 ランタイム（Windows 11 には最初から入っています）
 
-## Install and run
+## インストールと起動
 
-1. Download `packet-orbit-vX.Y.Z-win-x64.zip` from [Releases](https://github.com/kotaooka/packet-orbit/releases/latest)
-2. Unzip it anywhere (keep `packet-orbit.exe` together with the `wwwroot` and `amd64` folders and the DLLs next to it)
-3. Open `packet-orbit.exe`. When Windows asks "Do you want to allow this app to make changes to your device?", choose Yes
-4. On first run, pick your home city. Then you are asked whether to download the location database (see "Outside connections" below)
+1. [Releases](https://github.com/kotaooka/packet-orbit/releases/latest) から `packet-orbit-vX.Y.Z-win-x64.zip` をダウンロードします
+2. 好きな場所に展開します（`packet-orbit.exe` は、同じフォルダーにある `wwwroot`・`amd64` と DLL と一緒に置いたままにしてください）
+3. `packet-orbit.exe` を開きます。「このアプリがデバイスに変更を加えることを許可しますか？」と出たら「はい」を選びます
+4. 初回は出発点の都市を選びます。続けて、位置データを取り込むかを聞かれます（下の「外部への接続」）
 
-There is no installer. To remove it, delete the unzipped folder and `%LOCALAPPDATA%\packet-orbit` (settings and the location database).
+インストーラーはありません。使うのをやめるときは、展開したフォルダーと `%LOCALAPPDATA%\packet-orbit`（設定と位置データ）を消してください。
 
-### If you see "Windows protected your PC"
+### 「Windows によって PC が保護されました」と出たら
 
-packet-orbit is an unsigned app made by an individual, so Microsoft Defender SmartScreen asks on first run.
+署名のない個人のアプリなので、初回に Microsoft Defender SmartScreen の確認が出ます。
 
-1. Click "More info"
-2. Check that the app is `packet-orbit.exe`, then click "Run anyway"
+1. 「詳細情報」を押す
+2. アプリ名が `packet-orbit.exe` であることを確かめて「実行」を押す
 
-## Why it runs as administrator
+## 管理者として動かす理由
 
-packet-orbit learns which app exchanged how many bytes with which peer from Event Tracing for Windows (ETW), Windows' built-in event logging. Reading the "kernel TCP/IP" and "name resolution (DNS)" events requires administrator rights. packet-orbit only reads these events; it never blocks or changes any traffic.
+どのアプリがどの相手と何バイトやりとりしたかを、Windows の通信の記録のしくみ（ETW：Event Tracing for Windows）から受け取っています。このしくみの「カーネルの TCP/IP の記録」と「名前解決（DNS）の記録」を受け取るには、管理者の権限が要ります。packet-orbit は記録を読むだけで、通信を止めたり書き換えたりはしません。
 
-If you start it without administrator rights, it shows the Windows prompt at startup. If you choose No, it explains why and exits.
+管理者として起動しなかった場合は、起動時に Windows の確認の画面を出します。「いいえ」を選ぶと、理由を表示して終わります。
 
-## Outside connections
+## 外部への接続
 
-| What | Where | Why | When |
+| 何を | どこに | なぜ | いつ |
 |---|---|---|---|
-| Download the location database (about 60 MB gzipped) | `download.db-ip.com` | To find the country and city of each peer's IP address | When you choose to download it on first run, when you press "Download / Update" in settings, and at startup 30 days after the last download |
-| Download the network owner database (about 5 MB gzipped) | `download.db-ip.com` | To find the organization (AS) that owns each peer's IP address | Right after the location database is downloaded |
-| Check for a newer version (the latest release's information) | `api.github.com` | To tell you when a new version is out | At startup (unless "Check at startup" is turned off in settings) and when you press "Check now". Only an HTTP request with the User-Agent `packet-orbit` is sent: not your version number and nothing about your traffic |
-| Download yesterday's satellite image of the whole Earth (a 2048×1024 JPEG, about 0.5 MB) | `gibs.earthdata.nasa.gov` | To show yesterday's real clouds | Only when "Yesterday's real clouds" is chosen in settings: at startup and once a day (before 6:00 UTC, the image from two days ago, since yesterday's is not complete yet). If it fails, the last downloaded image or the bundled clouds are used and the reason is shown in settings. Nothing about your traffic is sent |
+| 位置データのファイル（gzip で約 60 MB）を取得する | `download.db-ip.com` | 通信相手の IP アドレスから国と都市を調べるため | 初回に確認して「取り込む」を選んだとき、設定で「取り込む／更新する」を押したとき、前回の取り込みから 30 日たった起動時 |
+| 運営元のデータのファイル（gzip で約 5 MB）を取得する | `download.db-ip.com` | 通信相手の IP アドレスの持ち主の組織名（AS）を調べるため | 位置データを取り込むときに続けて |
+| 新しい版があるかの確認（最新の Release の情報の取得） | `api.github.com` | 新しい版が出たことを知らせるため | 起動時（設定で「起動時に確かめる」を切っていなければ）と、「今すぐ確かめる」を押したとき。送るのは User-Agent `packet-orbit` の HTTP の要求だけで、今の版の番号や通信の情報は送りません |
+| 前日の地球全体の衛星画像（2048×1024 の JPEG、約 0.5 MB）を取得する | `gibs.earthdata.nasa.gov` | 「昨日の実際の雲」を出すため | 設定で「昨日の実際の雲」を選んだときだけ。起動時と 1 日 1 回（世界時の 6 時までは前日の画像がそろわないので 2 日前の画像）。取得できないときは前に取得した画像か同梱の雲を使い、設定に理由を出します。通信の情報は送りません |
 
-- With the default settings, packet-orbit downloads only the location databases and checks GitHub for a new version. It connects nowhere else. It never sends or looks up your peers' IP addresses, your traffic, or your recordings anywhere. Locations and network owners are looked up in the databases on your PC. There is no analytics or advertising
-- It works without the location database too. In that case it draws no arcs and shows only the list and the traffic
-- WebView2, which displays the screens (the same engine as Microsoft Edge), may connect to Microsoft's servers on its own according to Microsoft's settings (for example, to check for updates). packet-orbit does not control that traffic. SmartScreen reputation checks for the screens are turned off
-- The "GitHub" and "DB-IP" links on the screen open in your default browser
+- 既定の設定で packet-orbit がつなぐのは、位置データの取得と GitHub での新しい版の確認だけです。これ以外に外へつなぐことはありません。通信相手の IP アドレスや通信量、通信の記録を、どこかに送ったり問い合わせたりはしません。場所と運営元は PC の中のデータで調べます。解析や広告のための送信もありません
+- 位置データを取り込まなくても使えます。その場合、弧は描かず、一覧と通信量だけを表示します
+- 画面の表示に使う WebView2（Microsoft Edge と同じしくみ）は、Microsoft の設定に従って独自に Microsoft のサーバーへつなぐことがあります（更新の確認など）。packet-orbit からはこの通信を制御していません。画面に対する SmartScreen の評価チェックはオフにしています
+- 画面の「GitHub」「DB-IP」のリンクは、既定のブラウザで開きます
 
-## Files it stores
+## 保存するもの
 
-It stores the following in `%LOCALAPPDATA%\packet-orbit\`.
+`%LOCALAPPDATA%\packet-orbit\` に次を置きます。
 
-| File | Contents |
+| ファイル | 中身 |
 |---|---|
-| `settings.json` | Home city, theme, view (globe, map, or flow diagram), look of the globe and clouds, how long to keep recordings, window position and size, when the location database was downloaded, and whether you declined it |
-| `geo\dbip-city-lite-YYYY-MM.mmdb` | The location database (about 125 MB). The old version is deleted when a new one is downloaded |
-| `geo\dbip-asn-lite-YYYY-MM.mmdb` | The network owner database (about 10 MB). The old version is deleted when a new one is downloaded |
-| `history\history.db` | The traffic recording (SQLite). For every 10 seconds and every peer, it keeps the time, app, executable, IP address, host name, country, city, network owner, protocol, port, and bytes downloaded and uploaded. Records older than the period chosen in settings (don't record, 1 day, 7 days, or 30 days; 7 days by default) are deleted at startup and every hour. "Delete all recordings" in settings empties it |
-| `clouds\clouds-YYYY-MM-DD.jpg` | Yesterday's satellite image, only when "Yesterday's real clouds" is chosen (about 0.5 MB). Only one is kept |
-| `webview2\` | WebView2's working folder for displaying the screens |
+| `settings.json` | 出発点の都市、テーマ、表示（地球儀・地図・流れの図）、地球の見た目と雲、記録を残す期間、ウィンドウの位置と大きさ、位置データを取り込んだ日、取り込まないを選んだかどうか |
+| `geo\dbip-city-lite-YYYY-MM.mmdb` | 位置データ（約 125 MB）。新しい版を取り込むと古い版は消します |
+| `geo\dbip-asn-lite-YYYY-MM.mmdb` | 運営元のデータ（約 10 MB）。新しい版を取り込むと古い版は消します |
+| `history\history.db` | 通信の記録（SQLite）。10 秒ごと・相手ごとに、時刻・アプリ・実行ファイル・IP アドレス・ホスト名・国・都市・運営元・方式・ポート・受信と送信のバイト数を残します。設定で選んだ期間（記録しない／1 日／7 日／30 日、既定は 7 日）を過ぎたものは、起動時と 1 時間ごとに消します。設定の「記録をすべて消す」で空にできます |
+| `clouds\clouds-YYYY-MM-DD.jpg` | 前日の衛星画像。「昨日の実際の雲」を選んだときだけ（約 0.5 MB）。1 枚だけ残します |
+| `webview2\` | 画面の表示に使う WebView2 の作業用フォルダー |
 
-## Limitations
+## 制限
 
-- Locations are approximate. The free DB-IP database is not very precise at the city level, and large services (Google, Cloudflare, and others that use the same addresses worldwide) may appear in a different country from the place you actually connect to
-- Peer names come from Windows' record of the names it looked up. If an app looks names up itself (such as DNS over HTTPS), or the lookup happened before packet-orbit started, the IP address is shown instead
-- It shows up to 120 peers, busiest first (the totals at the top include all traffic). The flow diagram shows up to 15 peers and groups the rest
-- For some processes, the file location and signature cannot be read because of permissions (the card says so). Signatures are checked only with what is on your PC, without checking for revocation
-- A recording export holds up to 1 million rows (one row per peer per 10 seconds). For more, it asks you to pick a shorter period
-- With a VPN, most traffic appears as a single arc to the VPN server
-- It cannot stop or block traffic, or warn about unusual connections
-- Only one copy can run at a time (a second copy explains this and exits)
-- Not tested on Windows 10. Mac and Linux are not supported
+- 位置はおおよそです。DB-IP の無料版は都市の精度が高くなく、大手のサービス（Google・Cloudflare など世界中に同じアドレスで置かれているもの）は、実際につないでいる場所とは違う国に表示されることがあります
+- 相手の名前は、Windows がその相手の名前を調べたときの記録から拾います。アプリが独自に名前を調べた場合（DNS over HTTPS など）や、packet-orbit を起動する前に調べた場合は、名前が出ず IP アドレスを表示します
+- 表示するのは通信量の多い順に 120 件までです（上の合計はすべての通信の量です）。流れの図の相手は 15 件までで、残りは「ほか N 件」にまとめます
+- 実行ファイルの場所と署名は、権限の都合で調べられないプロセスがあります（その場合は「調べられませんでした」と出ます）。署名は失効の確認をせず、PC にある情報だけで確かめます
+- 記録の書き出しは 1 回に 100 万行（10 秒ごと・相手ごとの行）までです。多いときは期間を短くするよう案内します
+- VPN を使っていると、多くの通信が VPN のサーバーへの 1 本の弧として表示されます
+- 通信を止める・遮断する機能、見慣れない通信の警告はありません
+- 同時に 2 つは起動できません（2 つ目は案内を出して終わります）
+- Windows 10 では確かめていません。Mac・Linux には対応していません
 
-## Build from source
+## ソースからのビルド
 
-You need the .NET 9 SDK and Node.js 22 or later.
+.NET 9 SDK と Node.js 22 以上が要ります。
 
 ```powershell
 npm ci
@@ -128,19 +128,19 @@ node scripts/build-web.mjs
 dotnet run --project src/PacketOrbit
 ```
 
-Without administrator rights, `dotnet run --project src/PacketOrbit -- --demo` runs the screens on demo data (it does not read Windows' network events). Testing and development steps are in [docs/development.md](docs/development.md) (Japanese).
+管理者でないときは `dotnet run --project src/PacketOrbit -- --demo` で、デモ用のデータで画面を動かせます（Windows の通信の記録は読みません）。テストや開発の手順は [docs/development.md](docs/development.md) にあります。
 
-## License
+## ライセンス
 
-packet-orbit is under the [MIT License](LICENSE).
+packet-orbit は [MIT License](LICENSE) です。
 
-Data and components it uses (the full license texts are in `wwwroot\licenses.txt` in the app's folder):
+使っているデータと部品（ライセンスの全文は、アプリのフォルダーの `wwwroot\licenses.txt` にあります）：
 
-- IP location and network owner data: [IP Geolocation by DB-IP](https://db-ip.com) (IP to City Lite and IP to ASN Lite, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Also shown at the bottom of the app's screen and in settings
-- [three.js](https://threejs.org/) (MIT)
-- Satellite imagery: Blue Marble and Black Marble from [NASA Earth Observatory](https://earthobservatory.nasa.gov/), and VIIRS true-color imagery (the bundled clouds and yesterday's clouds) from [NASA EOSDIS GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api). NASA imagery is free to use with credit to NASA
-- Map outlines: [Natural Earth](https://www.naturalearthdata.com/) (public domain), converted by [world-atlas](https://github.com/topojson/world-atlas) (ISC)
-- [d3-geo](https://github.com/d3/d3-geo), [topojson-client](https://github.com/topojson/topojson-client), d3-array 3, internmap (ISC)
-- [d3-sankey](https://github.com/d3/d3-sankey), d3-shape, d3-path, d3-array 2 (BSD-3-Clause), used to lay out the flow diagram. Also shown in the app's settings
-- Fonts: [Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New), [Outfit](https://fonts.google.com/specimen/Outfit) (SIL Open Font License 1.1, bundled via [Fontsource](https://fontsource.org/))
-- [Microsoft.Diagnostics.Tracing.TraceEvent](https://github.com/microsoft/perfview) (MIT), [Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2) (Microsoft license), [MaxMind.Db](https://github.com/maxmind/MaxMind-DB-Reader-dotnet) (Apache 2.0), [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) (MIT), [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) (Apache 2.0), [SQLite](https://sqlite.org/) (public domain)
+- IP の位置データと運営元のデータ：[IP Geolocation by DB-IP](https://db-ip.com)（IP to City Lite・IP to ASN Lite、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。アプリの画面の下と設定にも表示しています
+- [three.js](https://threejs.org/)（MIT）
+- 衛星画像：[NASA Earth Observatory](https://earthobservatory.nasa.gov/) の Blue Marble・Black Marble、[NASA EOSDIS GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api) の VIIRS の画像（同梱の雲と昨日の雲）。NASA の画像は NASA の名前を記せば自由に使えます
+- 地図の輪郭：[Natural Earth](https://www.naturalearthdata.com/)（パブリックドメイン）を [world-atlas](https://github.com/topojson/world-atlas)（ISC）で変換したもの
+- [d3-geo](https://github.com/d3/d3-geo)・[topojson-client](https://github.com/topojson/topojson-client)・d3-array 3・internmap（ISC）
+- [d3-sankey](https://github.com/d3/d3-sankey)・d3-shape・d3-path・d3-array 2（BSD-3-Clause）。流れの図の配置に使っています。アプリの設定にも表示しています
+- 書体：[Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New)・[Outfit](https://fonts.google.com/specimen/Outfit)（SIL Open Font License 1.1、[Fontsource](https://fontsource.org/) 経由で同梱）
+- [Microsoft.Diagnostics.Tracing.TraceEvent](https://github.com/microsoft/perfview)（MIT）、[Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2)（Microsoft のライセンス）、[MaxMind.Db](https://github.com/maxmind/MaxMind-DB-Reader-dotnet)（Apache 2.0）、[Microsoft.Data.Sqlite](https://github.com/dotnet/efcore)（MIT）、[SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw)（Apache 2.0）、[SQLite](https://sqlite.org/)（パブリックドメイン）

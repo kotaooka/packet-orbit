@@ -15,7 +15,7 @@ export async function buildSite(outDir = join(root, 'dist/site')) {
   await copyFile(join(root, 'site/site.css'), join(outDir, 'site.css'));
   await copyEarth(outDir, true);
   for (const f of await readdir(join(root, 'site/assets'))) await copyFile(join(root, 'site/assets', f), join(outDir, 'assets', f));
-  for (const page of ['index.html', 'ja/index.html']) {
+  for (const page of ['index.html', 'en/index.html', 'ja/index.html']) {
     const html = (await readFile(join(root, 'site', page), 'utf8')).replaceAll('__VERSION__', version);
     await mkdir(dirname(join(outDir, page)), { recursive: true });
     await writeFile(join(outDir, page), html);
