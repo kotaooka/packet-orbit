@@ -1,12 +1,31 @@
-# packet-orbit
+<div align="center">
 
-[English](README.md) | **日本語**
+<img src="design/icon/icon-256.png" width="112" alt="">
 
-**紹介サイト：https://kotaooka.github.io/packet-orbit/ja/**
+<h1>packet-orbit</h1>
 
-PC がいま世界のどこと通信しているかを、アプリごとの色の光の弧で 3D の地球儀に描く Windows アプリです。
+<p><b>PC がいまどこと通信しているかを、3D の地球儀に。</b><br>
+通信のひとつひとつを、アプリごとの色の光の弧で描く Windows アプリです。</p>
 
-![packet-orbit の画面の動き。地球儀の上で、東京からアプリごとの色の光の弧が世界の各地へ伸び、右の一覧にアプリごとの通信量が出ている](docs/images/demo.webp)
+<p>
+<a href="https://github.com/kotaooka/packet-orbit/releases/latest"><b>ダウンロード</b></a> ·
+<a href="https://kotaooka.github.io/packet-orbit/ja/"><b>紹介サイト</b></a> ·
+<a href="#できること"><b>できること</b></a> ·
+<a href="#インストールと起動"><b>インストール</b></a> ·
+<a href="README.md"><b>English</b></a>
+</p>
+
+<p>
+<a href="https://github.com/kotaooka/packet-orbit/releases/latest"><img src="https://img.shields.io/github/v/release/kotaooka/packet-orbit?style=flat&color=8E9BFF" alt="Release"></a>
+<a href="https://github.com/kotaooka/packet-orbit/releases"><img src="https://img.shields.io/github/downloads/kotaooka/packet-orbit/total?style=flat&color=8E9BFF" alt="Downloads"></a>
+<img src="https://img.shields.io/badge/Windows-11-8E9BFF?style=flat" alt="Windows 11">
+<img src="https://img.shields.io/badge/.NET-9-8E9BFF?style=flat" alt=".NET 9">
+<a href="LICENSE"><img src="https://img.shields.io/github/license/kotaooka/packet-orbit?style=flat&color=8E9BFF" alt="License: MIT"></a>
+</p>
+
+<p><img src="docs/images/demo.webp" width="900" alt="packet-orbit の画面の動き。地球儀の上で、東京からアプリごとの色の光の弧が世界の各地へ伸び、右の一覧にアプリごとの通信量が出ている"></p>
+
+</div>
 
 ## できること
 
