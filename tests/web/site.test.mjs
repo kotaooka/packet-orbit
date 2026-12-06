@@ -44,8 +44,8 @@ async function open(viewport, path = '') {
 
 const centerOn = (page, selector) => page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center', behavior: 'instant' }), selector);
 const LANGS = [
-  { path: '', lang: 'en', title: 'What you see', down: 'Down', country: 'Singapore', other: 'ja/' },
-  { path: 'ja/', lang: 'ja', title: '見えるもの', down: '受信', country: 'シンガポール', other: '' },
+  { path: '', lang: 'ja', title: '見えるもの', down: '受信', country: 'シンガポール', other: 'en/' },
+  { path: 'en/', lang: 'en', title: 'What you see', down: 'Down', country: 'Singapore', other: '' },
 ];
 
 for (const l of LANGS) {
@@ -69,7 +69,7 @@ for (const l of LANGS) {
 
 const cardOpen = page => page.evaluate(() => !document.getElementById('card').hidden && document.getElementById('card').classList.contains('open'));
 
-for (const [viewport, path] of [[{ width: 1280, height: 800 }, ''], [{ width: 375, height: 812 }, ''], [{ width: 1280, height: 800 }, 'ja/']]) {
+for (const [viewport, path] of [[{ width: 1280, height: 800 }, ''], [{ width: 375, height: 812 }, ''], [{ width: 1280, height: 800 }, 'en/']]) {
   test(`説明の 3 つ目で開いたカードは、下へ過ぎると閉じる（${viewport.width}px、/${path}）`, async () => {
     const { page, errors } = await open(viewport, path);
     await centerOn(page, '[data-step=detail]');
@@ -89,7 +89,7 @@ for (const [viewport, path] of [[{ width: 1280, height: 800 }, ''], [{ width: 37
 }
 
 test('スマホの幅では、本文が地球儀に重なる間は地球儀を薄くし、説明の間の空白を詰める', async () => {
-  const { page, errors } = await open({ width: 390, height: 844 }, 'ja/');
+  const { page, errors } = await open({ width: 390, height: 844 }, '');
   const op = () => page.evaluate(() => +getComputedStyle(document.getElementById('globe')).opacity);
   await page.waitForTimeout(1200);
   assert.ok(await op() > 0.9, `top ${await op()}`);
@@ -158,12 +158,22 @@ test('スマホでは「リンクをコピー」で端末の共有メニュー�
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   await page.addInitScript(() => { window.__shared = []; navigator.share = async d => { window.__shared.push(d); }; });
-  await page.goto(base + 'ja/');
+  await page.goto(base);
   await page.waitForFunction(() => window.__site && document.body.classList.contains('ready'));
   await page.locator('#copyLink').scrollIntoViewIfNeeded();
   await page.locator('#copyLink').tap();
   const shared = await page.evaluate(() => window.__shared);
   assert.equal(shared.length, 1);
-  assert.equal(shared[0].url, 'https://kotaooka.github.io/packet-orbit/ja/');
+  assert.equal(shared[0].url, 'https://kotaooka.github.io/packet-orbit/');
   await ctx.close();
+});
+
+test('前の日本語のページの URL（/ja/）は、日本語のページ（/）へ移る', async () => {
+  const page = await browser.newPage();
+  await page.goto(base + 'ja/#download');
+  await page.waitForURL(u => new URL(u).pathname === new URL(base).pathname);
+  assert.equal(new URL(page.url()).hash, '#download');
+  await page.waitForFunction(() => window.__site && document.body.classList.contains('ready'));
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'ja');
+  await page.close();
 });

@@ -16,7 +16,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch({ channel: 'msedge' });
-for (const [path, file, tag] of [['', 'og.jpg', 'Free Windows app · Open source'], ['ja/', 'og-ja.jpg', '無料の Windows アプリ・オープンソース']]) {
+for (const [path, file, tag] of [['en/', 'og.jpg', 'Free Windows app · Open source'], ['', 'og-ja.jpg', '無料の Windows アプリ・オープンソース']]) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: 'dark', deviceScaleFactor: 1 });
   await page.goto(`http://127.0.0.1:${server.address().port}/${path}`);
   await page.waitForFunction(() => window.__site && document.body.classList.contains('ready'));
